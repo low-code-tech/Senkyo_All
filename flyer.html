@@ -221,6 +221,8 @@
   .map-full .leaflet-left{left:env(safe-area-inset-left);}
   .map-full .leaflet-right{right:env(safe-area-inset-right);}
   body.no-scroll{overflow:hidden;}
+  .trk-arrow{pointer-events:none;}
+  .trk-arrow svg{display:block; overflow:visible;}
 </style>
 </head>
 <body>
@@ -972,6 +974,7 @@ function endTracking(){
   if(routeLayer) routeLayer.clearLayers();
   $("routePanel").style.display="none";
   if(recLine){ recLine.setLatLngs([]); recDots.clearLayers(); }
+  if(recArrows) recArrows.clearLayers();
   loadRoutes();                       // 未配布件数を最新にする
 }
 
@@ -1011,8 +1014,44 @@ async function resumeIfActive(){
 /* ================================================================
    地図（記録中）
 ================================================================ */
+/* ---------- 軌跡の向き矢印（Googleマップ風の白い「›」を一定間隔で並べる） ---------- */
+const ARROW_PX  = 70;    // 矢印の間隔（画面上のピクセル）
+const ARROW_MAX = 600;   // 1つの地図に描く矢印の上限（重くならないように）
+function arrowIcon(deg, col){
+  return L.divIcon({className:"trk-arrow", iconSize:[20,20], iconAnchor:[10,10],
+    html:`<svg width="20" height="20" viewBox="0 0 20 20" style="transform:rotate(${deg.toFixed(1)}deg)">
+      <path d="M6.5 4.5 L13.5 10 L6.5 15.5" fill="none" stroke="${col}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M6.5 4.5 L13.5 10 L6.5 15.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`});
+}
+function arrowPane(m){
+  if(!m.getPane("arrows")){ m.createPane("arrows"); m.getPane("arrows").style.zIndex=450; m.getPane("arrows").style.pointerEvents="none"; }
+}
+/* tracks: [{ll:[[lat,lng],…], col}]。表示範囲（少し広め）の中だけに置く */
+function drawArrows(m, layer, tracks){
+  layer.clearLayers();
+  const view=m.getBounds().pad(0.3);
+  let n=0;
+  for(const t of tracks){
+    const pts=t.ll.map(x=>m.latLngToLayerPoint(x));
+    let next=ARROW_PX/2;                       // 線の始まりから最初の矢印までの距離
+    for(let i=0;i<pts.length-1 && n<ARROW_MAX;i++){
+      const a=pts[i], b=pts[i+1], len=a.distanceTo(b);
+      if(len<1) continue;
+      if(dist(t.ll[i][0],t.ll[i][1],t.ll[i+1][0],t.ll[i+1][1])>=2000){ next=ARROW_PX/2; continue; }   // GPSの飛びには付けない
+      const deg=Math.atan2(b.y-a.y, b.x-a.x)*180/Math.PI;
+      while(next<len && n<ARROW_MAX){
+        const ll=m.layerPointToLatLng(L.point(a.x+(b.x-a.x)*next/len, a.y+(b.y-a.y)*next/len));
+        if(view.contains(ll)){ L.marker(ll,{icon:arrowIcon(deg,t.col), pane:"arrows", interactive:false, keyboard:false}).addTo(layer); n++; }
+        next+=ARROW_PX;
+      }
+      next-=len;
+    }
+  }
+}
+
 const TILE="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTR='&copy; OpenStreetMap contributors';
+let recArrows=null;
 let recMap=null, recLine=null, recDots=null, meMarker=null, recFollow=true;
 function initRecMap(){
   if(recMap){ setTimeout(()=>{ recMap.invalidateSize(); drawRec(); },60); return; }
@@ -1020,6 +1059,9 @@ function initRecMap(){
   L.tileLayer(TILE,{maxZoom:19, attribution:ATTR}).addTo(recMap);
   recLine=L.polyline([], {color:"#D93025", weight:5, opacity:.85}).addTo(recMap);
   recDots=L.layerGroup().addTo(recMap);
+  arrowPane(recMap);
+  recArrows=L.layerGroup().addTo(recMap);
+  recMap.on("moveend", drawRecArrows);
   const c = lastFix ? [lastFix.lat,lastFix.lng] : [35.40,139.62];
   recMap.setView(c, 17);
   recMap.on("dragstart", ()=>{ recFollow=false; });
@@ -1037,8 +1079,14 @@ function drawRec(){
     L.circleMarker([p.lat,p.lng],{radius:4, color:"#fff", weight:1.5, fillColor:col, fillOpacity:1})
       .bindPopup(`${fmtT(p.ts)}<br>${esc(p.address||p.town||"")}`).addTo(recDots);
   });
+  drawRecArrows();
   updateMe();
   drawRoute();
+}
+function drawRecArrows(){
+  if(!recMap || !recArrows) return;
+  if(!active || dark){ if(!active) recArrows.clearLayers(); return; }
+  drawArrows(recMap, recArrows, [{ll:points.map(p=>[p.lat,p.lng]), col:pamColor(active.pid)}]);
 }
 function updateMe(){
   if(!recMap || !lastFix || dark) return;
@@ -1094,12 +1142,15 @@ async function loadHist(){
   await histLoading; histLoading=null;
 }
 
-let histMap=null, histLayer=null, histFitted=false;
+let histMap=null, histLayer=null, histFitted=false, histArrows=null, histTracks=[];
 function initHistMap(){
   if(histMap){ setTimeout(()=>histMap.invalidateSize(),60); return; }
   histMap=L.map("histMap",{zoomControl:true}).setView([35.40,139.62],14);
   L.tileLayer(TILE,{maxZoom:19, attribution:ATTR}).addTo(histMap);
   histLayer=L.layerGroup().addTo(histMap);
+  arrowPane(histMap);
+  histArrows=L.layerGroup().addTo(histMap);
+  histMap.on("moveend", ()=>drawArrows(histMap, histArrows, histTracks));
   addLocateControl(histMap);
   addFullscreenControl(histMap);
   addWardLayer(histMap);
@@ -1230,6 +1281,7 @@ function drawHist(){
   if(!histMap) return;
   histLayer.clearLayers();
   const all=[];
+  histTracks=[];
   histLogs.forEach(l=>{
     const pts=ptsOf(l.id); if(!pts.length) return;
     const ll=pts.map(p=>[p.lat,p.lng]); all.push(...ll);
@@ -1238,6 +1290,7 @@ function drawHist(){
     line.on("click",()=>selectLog(l.id));
     line.bindTooltip(`${fmtD(l.started_at)} ${esc(l.pamphlet_name||"")}`,{sticky:true});
     histLayer.addLayer(line);
+    if(!selLog || sel) histTracks.push({ll, col});      // 選択中は選んだ記録だけに矢印
     if(sel) pts.forEach(p=>histLayer.addLayer(
       L.circleMarker([p.lat,p.lng],{radius:4,color:"#fff",weight:1.5,fillColor:col,fillOpacity:1})
         .bindPopup(`${fmtT(p.ts)}<br>${esc(p.address||p.town||"")}`)));
@@ -1248,6 +1301,7 @@ function drawHist(){
   }else if(all.length){
     histMap.fitBounds(all,{padding:[30,30],maxZoom:17});
   }
+  drawArrows(histMap, histArrows, histTracks);
 }
 function selectLog(id){
   selLog = selLog===id ? null : id;            // 同じ記録をもう一度タップで選択解除

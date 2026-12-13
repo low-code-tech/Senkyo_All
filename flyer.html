@@ -103,29 +103,14 @@
     font-size:12.5px; color:#4A4A4A; text-align:center; line-height:1.8; padding:0 20px;}
   #dark .dhint b{color:#8A8A8A;}
   #dark .dhint.ask{color:#B0B0B0;}
-  .warn{font-size:12px; color:var(--red); margin:0 2px 6px; display:none;}
+  .warn{font-size:12px; color:var(--red); margin:0 2px 6px; display:none; line-height:1.6;}
   .warn.show{display:block;}
-
-  /* ===== 配布ルート（目的別Map） ===== */
-  .route{background:#FFF8E6; border:1px solid #F0D9A0; border-radius:12px; padding:9px 12px; margin-bottom:8px;}
-  .rt-head{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--sub);}
-  .rt-title{font-weight:700; color:#8A5A00; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  .rt-prog{font-weight:700; font-variant-numeric:tabular-nums;}
-  .rt-next{font-size:15px; font-weight:700; color:var(--navy); margin:4px 0 6px; line-height:1.4;}
-  .rt-next small{display:block; font-size:12px; font-weight:400; color:var(--sub);}
-  .rt-actions{display:flex; gap:6px;}
-  .rt-actions .btn{flex:1; padding:8px 4px; font-size:12.5px; white-space:nowrap;}
-  .tgt{width:24px; height:24px; border-radius:50%; background:#8A5A00; color:#fff; font-size:11px; font-weight:700;
-    display:flex; align-items:center; justify-content:center; border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.4);}
-  .tgt.done{background:var(--green);}
-  .tgt.next{background:#D93025; transform:scale(1.25);}
-  .rl{display:flex; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;}
-  .rl .no{width:24px; height:24px; border-radius:50%; background:#8A5A00; color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex:none;}
-  .rl.done .no{background:var(--green);}
-  .rl.done .nm{color:var(--sub); text-decoration:line-through;}
-  .rl .nm{flex:1; min-width:0;}
-  .rl .nm small{display:block; color:var(--sub); font-size:11.5px;}
-  .rl .btn{padding:6px 10px; font-size:12px; flex:none;}
+  .gps-line.awake{margin-top:0;}
+  .howto{margin-top:12px; font-size:12.5px; color:var(--sub); line-height:1.8;}
+  .howto summary{cursor:pointer; color:var(--navy2); font-weight:700;}
+  .howto div{margin-top:6px; background:#F7F9FD; border-radius:8px; padding:10px 12px;}
+  .howto b{color:var(--text);}
+  #dark .dawake{font-size:12px; color:#B0463F; text-align:center; min-height:1.2em; padding:0 10px;}
 
   /* ===== 履歴 ===== */
   .chips{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;}
@@ -210,19 +195,6 @@
   .loc-dot{width:18px; height:18px; border-radius:50%; background:#1A73E8; border:3px solid #fff;
     box-shadow:0 0 0 1px rgba(0,0,0,.15), 0 1px 4px rgba(0,0,0,.4);}
   @media (prefers-reduced-motion:reduce){ .loc-btn.wait svg{animation:none;} }
-
-  /* ===== 地図の全画面表示 ===== */
-  #recMap.map-full, #histMap.map-full{
-    position:fixed; inset:0; z-index:1100; width:auto; height:auto; min-height:0;
-    margin:0; border:none; border-radius:0;
-  }
-  .map-full .leaflet-top{top:env(safe-area-inset-top);}
-  .map-full .leaflet-bottom{bottom:env(safe-area-inset-bottom);}
-  .map-full .leaflet-left{left:env(safe-area-inset-left);}
-  .map-full .leaflet-right{right:env(safe-area-inset-right);}
-  body.no-scroll{overflow:hidden;}
-  .trk-arrow{pointer-events:none;}
-  .trk-arrow svg{display:block; overflow:visible;}
 </style>
 </head>
 <body>
@@ -249,14 +221,19 @@
       <select id="selPam"><option value="">読み込み中…</option></select>
       <label class="lbl" for="staff">担当者</label>
       <input type="text" id="staff" placeholder="例：佐藤（次回から自動で入ります）">
-      <label class="lbl" for="selRoute">配布ルート（目的別Map）<span style="font-weight:400;color:var(--sub)">　任意</span></label>
-      <select id="selRoute"><option value="">使わない（自由に歩く）</option></select>
-      <div class="note" id="routeNote" style="margin-top:4px;"></div>
       <div class="gps-line"><span class="gps-dot" id="gpsDot"></span><span id="gpsText">位置情報を確認中…</span></div>
       <button class="btn go" id="btnStart" onclick="startRec()">配布を開始</button>
+      <details class="howto">
+        <summary>画面が勝手に消えて記録が飛ぶときは（端末の設定）</summary>
+        <div>
+          <b>iPhone</b>：「設定 → バッテリー → 低電力モード」を<b>オフ</b>にしてください（低電力モード中は30秒で必ず画面が消え、アプリ側では防げません）。さらに「設定 → 画面表示と明るさ → 自動ロック」を配布の間だけ<b>「なし」</b>にすると確実です。<br>
+          <b>Android</b>：「設定 → バッテリー → バッテリーセーバー」を<b>オフ</b>にし、「設定 → ディスプレイ → 画面消灯（スリープ）」を<b>最長（30分など）</b>にしてください。<br>
+          記録中の画面に「画面の消灯防止：有効」と出ていれば大丈夫です。「できていません」と赤字で出るときは上の設定をご確認ください。
+        </div>
+      </details>
       <p class="note">
         開始すると約1分ごとに現在地を記録し、町名・番地に変換して地図に道のりを描きます。<br>
-        記録中は<b>この画面を開いたまま</b>にしてください（画面は自動で消えないようにします）。他のアプリに切り替えたり画面を消したりすると、その間は記録が止まります。<br>
+        記録中は<b>この画面を開いたまま</b>にしてください（画面は自動で消えないようにします）。他のアプリに切り替えたり画面を消したりすると、その間は記録が止まります。万一止まった場合は、画面に戻った時点ですぐ1点記録し、止まっていた時間を画面と記録のメモに残します。<br>
         電池を節約するには、記録中に<b>「省電力」</b>を押してください（画面が真っ黒になり、記録だけ続きます。しばらく触らないと自動で省電力になります）。<br>
         ビラの種類は、街頭演説の「配布物」タブで登録・印刷できます（<a href="enzetsu.html">街頭演説を開く</a>）。
       </p>
@@ -274,17 +251,9 @@
       <div class="town" id="hereTown">現在地を取得しています…</div>
       <div class="addr" id="hereAddr"></div>
     </div>
+    <div class="gps-line awake"><span class="gps-dot" id="awakeDot"></span><span id="awakeText">画面の消灯防止：開始すると有効になります</span></div>
+    <div class="warn" id="awakeFix">画面の自動消灯を防げていません。iPhoneは「低電力モード」をオフに、Androidは「バッテリーセーバー」をオフにしてから、画面を一度タップしてください。（画面が消えるとその間の記録が止まります）</div>
     <div class="warn" id="recWarn"></div>
-    <div class="route" id="routePanel" style="display:none;">
-      <div class="rt-head"><span class="rt-title" id="rtTitle"></span><span class="rt-prog" id="rtProg"></span></div>
-      <div class="rt-next" id="rtNext"></div>
-      <div class="rt-actions">
-        <button class="btn sub" onclick="markNext(true)">配布済にする</button>
-        <button class="btn sub" onclick="skipNext()">後回し</button>
-        <button class="btn sub" id="rtUndo" onclick="undoLast()" style="display:none;">戻す</button>
-        <button class="btn sub" onclick="openRouteList()">一覧</button>
-      </div>
-    </div>
     <div id="recMap"></div>
     <div class="rec-actions">
       <button class="btn sub" onclick="recordPoint(true)">今の地点を記録</button>
@@ -300,6 +269,7 @@
     <div class="dtown" id="darkTown">—</div>
     <div class="dstat" id="darkStat">—</div>
     <div class="dwarn" id="darkWarn"></div>
+    <div class="dawake" id="darkAwake"></div>
     <div class="dhint" id="darkHint">記録は続いています<br>画面に戻るには <b>2回タップ</b></div>
   </div>
 
@@ -365,16 +335,6 @@
   </div>
 </div>
 
-<!-- ===== 配布ルート一覧モーダル ===== -->
-<div class="modal" id="mRoute">
-  <div class="box">
-    <h2>配布ルートの建物 <button class="x" onclick="closeModal('mRoute')" aria-label="閉じる">&#10005;</button></h2>
-    <div class="sum" id="routeSum"></div>
-    <div id="routeList"></div>
-    <div class="m-actions"><button class="btn sub" onclick="closeModal('mRoute')">閉じる</button></div>
-  </div>
-</div>
-
 <div id="toast"></div>
 
 <script>
@@ -393,7 +353,6 @@ const MAX_ACC_M         = 100;    // これより精度が悪い位置は自動�
 const OLD_DAYS          = 30;     // 町別集計で赤字にする経過日数
 const AUTO_DARK_SEC     = 90;     // 記録中に何も触らないと自動で省電力（黒画面）にする秒数（0で自動にしない）
 const ECO_GPS           = true;   // 省電力中はGPSを常時監視せず約1分に1回だけ取得する（falseで常時監視のまま）
-const ARRIVE_M          = 30;     // 目的別Mapの建物にこの距離まで近づいたら自動で「配布済」にする（0で自動判定しない）
 /* ================================================================ */
 
 const $ = id => document.getElementById(id);
@@ -448,7 +407,6 @@ function uniqTowns(pts){ const out=[]; pts.forEach(p=>{ if(p.town && !out.includ
 /* ---------- ビュー切替 ---------- */
 let curView="rec";
 function showView(v){
-  exitMapFull();
   curView=v;
   const recording=!!active;
   $("viewStart").classList.toggle("show", v==="rec" && !recording);
@@ -486,145 +444,6 @@ function pamColor(id){
 }
 
 /* ================================================================
-   配布ルート（目的別Map：purpose_maps を利用）
-   - 開始前：ルートを選ぶ（purpose_map.html の「配布ルートに取り込む」から ?route=ID で開くと自動選択）
-   - 記録中：未配布の建物のうち現在地に近いものを「次」に表示。ARRIVE_M 以内に入ると自動で配布済
-   - 配布済は purpose_maps.items[].done に書き戻すので、目的別Map側の表示と同期する
-================================================================ */
-let routes=[];                 // 一覧（id,title,keyword,items）
-let route=null;                // 記録中のルート {id,title,items:[{i,name,address,kind,lat,lng,done,...}]}
-let routeLayer=null, routeNextIdx=null, routeLastDone=null, routeSkipped=new Set();
-async function loadRoutes(){
-  try{
-    routes = await api(`/rest/v1/purpose_maps?select=id,title,keyword,items,created_at&order=created_at.desc&limit=100`) || [];
-  }catch(e){ routes=[]; }
-  const q = new URLSearchParams(location.search).get("route");
-  const sel=$("selRoute");
-  sel.innerHTML = `<option value="">使わない（自由に歩く）</option>` + routes.map(r=>{
-    const items=(r.items||[]).filter(x=>x.lat&&x.lng), left=items.filter(x=>!x.done).length;
-    return `<option value="${esc(r.id)}"${q===r.id?" selected":""}>${esc(r.title)}（未配布 ${left}／${items.length}件）</option>`;
-  }).join("");
-  if(q && !routes.some(r=>r.id===q)) toast("指定されたMapが見つかりませんでした", true);
-  routeNoteUpdate();
-}
-function routeNoteUpdate(){
-  const r=routes.find(x=>x.id===$("selRoute").value);
-  if(!r){ $("routeNote").textContent=""; return; }
-  const items=(r.items||[]).filter(x=>x.lat&&x.lng), left=items.filter(x=>!x.done);
-  const kinds={}; left.forEach(x=>{ kinds[x.kind||"その他"]=(kinds[x.kind||"その他"]||0)+1; });
-  $("routeNote").innerHTML = `「${esc(r.keyword)}」で作成したMapの建物を目標として地図に表示し、現在地に近い順に案内します。`
-    + (left.length ? `<br>未配布：${Object.entries(kinds).map(([k,n])=>`${esc(k)} ${n}件`).join("・")}` : `<br><b>すべて配布済です</b>（目的別Mapでチェックを外すと再び対象になります）`);
-}
-function routeFromRow(r){
-  return { id:r.id, title:r.title,
-    items:(r.items||[]).map((x,i)=>({...x, i})).filter(x=>x.lat&&x.lng) };
-}
-function routePending(){ return route ? route.items.filter(x=>!x.done) : []; }
-function routeIcon(no, cls){ return L.divIcon({className:"", html:`<div class="tgt ${cls}">${no}</div>`, iconSize:[24,24], iconAnchor:[12,12]}); }
-
-/* 次の目標：現在地に最も近い未配布（後回しにしたものは残りがそれだけになるまで除外） */
-function pickNext(){
-  if(!route) { routeNextIdx=null; return; }
-  let cands=routePending().filter(x=>!routeSkipped.has(x.i));
-  if(!cands.length){ routeSkipped.clear(); cands=routePending(); }
-  if(!cands.length){ routeNextIdx=null; return; }
-  if(lastFix){
-    cands.sort((a,b)=>dist(lastFix.lat,lastFix.lng,a.lat,a.lng)-dist(lastFix.lat,lastFix.lng,b.lat,b.lng));
-  }
-  routeNextIdx=cands[0].i;
-}
-function renderRoute(){
-  const panel=$("routePanel");
-  if(!route){ panel.style.display="none"; return; }
-  panel.style.display="block";
-  const all=route.items, left=routePending();
-  $("rtTitle").textContent=route.title;
-  $("rtProg").textContent=`${all.length-left.length}／${all.length} 済`;
-  const nx=all.find(x=>x.i===routeNextIdx);
-  if(!nx){ $("rtNext").innerHTML=`この配布ルートの建物はすべて配布済です 🎉`; }
-  else{
-    const d = lastFix ? Math.round(dist(lastFix.lat,lastFix.lng,nx.lat,nx.lng)) : null;
-    $("rtNext").innerHTML = `次：<span style="color:#D93025">${nx.i+1}</span> ${esc(nx.name)}<small>${esc(nx.address||"")}${nx.units?`／${esc(nx.units)}戸`:""}${d!=null?`／あと約${fmtKm(d)}`:""}</small>`;
-  }
-  $("rtUndo").style.display = routeLastDone!=null ? "" : "none";
-  drawRoute();
-}
-function drawRoute(){
-  if(!recMap || dark) return;
-  if(!routeLayer) routeLayer=L.layerGroup().addTo(recMap);
-  routeLayer.clearLayers();
-  if(!route) return;
-  route.items.forEach(x=>{
-    const cls = x.done ? "done" : (x.i===routeNextIdx ? "next" : "");
-    L.marker([x.lat,x.lng],{icon:routeIcon(x.i+1,cls), zIndexOffset: x.i===routeNextIdx?1000:0})
-      .bindPopup(`<b>${x.i+1}. ${esc(x.name)}</b><br>${esc(x.address||"")}<br>${x.done?"配布済":`<a href="#" onclick="markItem(${x.i},true);return false;">配布済にする</a>`}`)
-      .addTo(routeLayer);
-  });
-}
-/* ARRIVE_M 以内に入ったら自動で配布済（省電力中も動く） */
-function checkArrive(){
-  if(!route || !lastFix || !ARRIVE_M || lastFix.acc > MAX_ACC_M) return;
-  const hit = routePending().find(x=>dist(lastFix.lat,lastFix.lng,x.lat,x.lng) <= ARRIVE_M);
-  if(hit) markItem(hit.i, false);
-}
-async function markItem(i, manual){
-  if(!route) return;
-  const x=route.items.find(y=>y.i===i); if(!x || x.done) return;
-  x.done=true; x.done_at=new Date().toISOString(); x.done_log_id=active?active.logId:null;
-  routeLastDone=i; routeSkipped.delete(i);
-  pickNext(); renderRoute(); updateClock();
-  toast(`${manual?"配布済：":"到着：" }${x.name}`);
-  await saveRouteItem(x);
-}
-function markNext(manual){ if(routeNextIdx!=null) markItem(routeNextIdx, manual); }
-function skipNext(){ if(routeNextIdx==null) return; routeSkipped.add(routeNextIdx); pickNext(); renderRoute(); }
-async function undoLast(){
-  if(!route || routeLastDone==null) return;
-  const x=route.items.find(y=>y.i===routeLastDone); if(!x) return;
-  x.done=false; delete x.done_at; delete x.done_log_id;
-  routeLastDone=null; routeSkipped.add(x.i);         // 取り消した直後にまた自動で済にならないよう後回し扱い
-  pickNext(); renderRoute(); updateClock();
-  toast(`「${x.name}」を未配布に戻しました`);
-  await saveRouteItem(x);
-}
-/* purpose_maps.items の該当1件だけ更新（最新を読み直してから書く） */
-async function saveRouteItem(x){
-  if(!route) return;
-  try{
-    const rows=await api(`/rest/v1/purpose_maps?select=items&id=eq.${route.id}`);
-    const items=(rows&&rows[0]&&rows[0].items)||[];
-    if(items[x.i]){
-      items[x.i].done=!!x.done;
-      if(x.done){ items[x.i].done_at=x.done_at; items[x.i].done_log_id=x.done_log_id; }
-      else { delete items[x.i].done_at; delete items[x.i].done_log_id; }
-      await api(`/rest/v1/purpose_maps?id=eq.${route.id}`, {method:"PATCH", headers:JSONH, body:JSON.stringify({items, updated_at:new Date().toISOString()})});
-    }
-    if(active){ active.routeDone=route.items.filter(y=>y.done&&y.done_log_id===active.logId).length; saveActive(); }
-  }catch(e){ toast("配布済の保存に失敗しました（通信状況をご確認ください）", true); }
-}
-function openRouteList(){
-  if(!route) return;
-  const left=routePending().length;
-  $("routeSum").innerHTML=`<b>${esc(route.title)}</b><br>${route.items.length}件中 ${route.items.length-left}件 配布済／残り ${left}件`;
-  const sorted=[...route.items].sort((a,b)=>(a.done?1:0)-(b.done?1:0) || (lastFix? dist(lastFix.lat,lastFix.lng,a.lat,a.lng)-dist(lastFix.lat,lastFix.lng,b.lat,b.lng) : a.i-b.i));
-  $("routeList").innerHTML=sorted.map(x=>`<div class="rl${x.done?" done":""}">
-      <span class="no">${x.i+1}</span>
-      <span class="nm">${esc(x.name)}<small>${esc(x.kind||"")}　${esc(x.address||"")}${lastFix?`　約${fmtKm(dist(lastFix.lat,lastFix.lng,x.lat,x.lng))}`:""}</small></span>
-      ${x.done?`<button class="btn sub" onclick="routeLastDone=${x.i};undoLast();openRouteList();">戻す</button>`
-              :`<button class="btn sub" onclick="markItem(${x.i},true);openRouteList();">済</button>`}
-    </div>`).join("");
-  $("mRoute").classList.add("show");
-}
-/* 再開時にルートをサーバーから読み直す */
-async function restoreRoute(){
-  if(!active || !active.routeId) return;
-  try{
-    const rows=await api(`/rest/v1/purpose_maps?select=id,title,keyword,items&id=eq.${active.routeId}`);
-    if(rows&&rows[0]){ route=routeFromRow(rows[0]); pickNext(); renderRoute(); }
-  }catch(e){ /* 取れなければルートなしで続行 */ }
-}
-
-/* ================================================================
    位置情報
 ================================================================ */
 let lastFix=null, watchId=null;
@@ -636,7 +455,7 @@ function startWatch(){
       lastFix={lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, t:Date.now()};
       $("gpsDot").classList.add("ok");
       $("gpsText").textContent=`位置情報 取得済（精度 約${Math.round(p.coords.accuracy)}m）`;
-      if(active){ updateMe(); checkArrive(); }
+      if(active) updateMe();
     },
     e=>{
       $("gpsDot").classList.remove("ok");
@@ -673,7 +492,6 @@ function ecoFix(retry){
       ecoFails=0;
       /* 久しぶりのGPSは最初の測位が粗いことがあるので、精度が悪ければ数秒おいてもう一度だけ試す */
       if(p.coords.accuracy > MAX_ACC_M && retry < 1){ setTimeout(()=>ecoFix(retry+1), 6000); return; }
-      checkArrive();
       recordPoint(false);
     },
     e=>{
@@ -721,9 +539,9 @@ function updateDark(){
   if(!dark || !active) return;
   $("darkTime").textContent=$("recTime").textContent;
   $("darkTown").textContent=$("hereTown").textContent;
-  const nx = route ? route.items.find(x=>x.i===routeNextIdx) : null;
-  $("darkStat").textContent=$("recStat").textContent + (nx ? `　｜　次：${nx.i+1} ${nx.name}` : "");
+  $("darkStat").textContent=$("recStat").textContent;
   $("darkWarn").textContent=$("recWarn").textContent;
+  $("darkAwake").textContent = awakeMode==="none" ? "⚠ 画面の消灯防止ができていません（端末の低電力モード／バッテリーセーバーを確認）" : "";
 }
 /* しばらく触らなければ自動で省電力にする */
 function resetIdle(){
@@ -733,23 +551,109 @@ function resetIdle(){
 }
 ["touchstart","pointerdown","keydown","scroll"].forEach(ev=>document.addEventListener(ev, ()=>{ if(active && !dark) resetIdle(); }, {passive:true}));
 
-/* ---------- 画面の自動消灯を防ぐ ---------- */
-let wakeLock=null;
-async function keepAwake(){
-  if(!active || !("wakeLock" in navigator)) return;
-  try{
-    if(wakeLock && !wakeLock.released) return;
-    wakeLock = await navigator.wakeLock.request("screen");
-  }catch(e){ /* 非対応・拒否時は無視 */ }
+/* ---------- 画面の自動消灯を防ぐ ----------
+   1) Wake Lock API（本命）。iPhoneの低電力モード・古いiOSのホーム画面アプリなどでは失敗することがある
+   2) 失敗したら、音のない極小の動画をループ再生して画面を点けたままにする（予備手段）
+   3) どちらも効かないときは画面に赤字で端末設定の案内を出す
+   さらに、万一スリープしても「止まっていた時間」を検知して、復帰後すぐ1点記録し、履歴にも残す */
+let wakeLock=null, awakeMode="none", awakeVideo=null, awakeTried=false;
+const KEEP_MP4="data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAZybW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAApd0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAIPbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAUABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABum1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAXpzdGJsAAAAtnN0c2QAAAAAAAAAAQAAAKZhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALGF2Y0MBQsAK/+EAFWdCwAraewEQAAADABAAAAMAoPEiagEABGjOPIAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAALfAAAC3wAAAAYc3R0cwAAAAAAAAABAAAACgAACAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAQAAAAEAAAA8c3RzegAAAAAAAAAAAAAACgAAAo4AAAAJAAAACQAAAAkAAAAJAAAACQAAAAkAAAAJAAAACQAAAAkAAAA4c3RjbwAAAAAAAAAKAAAGtwAACU0AAAleAAAJawAACXwAAAmJAAAJmgAACacAAAm4AAAJyQAAAwV0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAACAAAAAAAAB9AAAAAAAAAAAAAAAAEBAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAEAAABAAAAAAJ9bWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAfQAAAQoBVxAAAAAAALWhkbHIAAAAAAAAAAHNvdW4AAAAAAAAAAAAAAABTb3VuZEhhbmRsZXIAAAACKG1pbmYAAAAQc21oZAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAB7HN0YmwAAAB+c3RzZAAAAAAAAAABAAAAbm1wNGEAAAAAAAAAAQAAAAAAAAAAAAEAEAAAAAAfQAAAAAAANmVzZHMAAAAAA4CAgCUAAgAEgICAF0AVAAAAAAAfQAAAAT8FgICABRWIVuUABoCAgAECAAAAFGJ0cnQAAAAAAAAfQAAAAT8AAAAgc3R0cwAAAAAAAAACAAAAEAAABAAAAAABAAACgAAAAHxzdHNjAAAAAAAAAAkAAAABAAAAAQAAAAEAAAACAAAAAgAAAAEAAAAEAAAAAQAAAAEAAAAFAAAAAgAAAAEAAAAGAAAAAQAAAAEAAAAHAAAAAgAAAAEAAAAIAAAAAQAAAAEAAAAJAAAAAgAAAAEAAAALAAAAAQAAAAEAAABYc3RzegAAAAAAAAAAAAAAEQAAABUAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAAPHN0Y28AAAAAAAAACwAABqIAAAlFAAAJVgAACWcAAAl0AAAJhQAACZIAAAmjAAAJsAAACcEAAAnSAAAAGnNncGQBAAAAcm9sbAAAAAIAAAAB//8AAAAcc2JncAAAAAByb2xsAAAAAQAAABEAAAABAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2MC4xNi4xMDAAAAAIZnJlZQAAAzxtZGF03gIATGF2YzYwLjMxLjEwMgACMEAOAAACegYF//923EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTEgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDEgbWU9aGV4IHN1Ym1lPTIgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MCBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTAgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9MCB0aHJlYWRzPTEgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIHN0aXRjaGFibGU9MSBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTI1MCBrZXlpbnRfbWluPTUgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD0xMCByYz1jcmYgbWJ0cmVlPTEgY3JmPTUxLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAMZYiECH///D0UAA38ARggBwEYIAcAAAAFQZogIdQBGCAHARggBwAAAAVBmkAh1AEYIAcAAAAFQZpgIdQBGCAHARggBwAAAAVBmoAh1AEYIAcAAAAFQZqgIdQBGCAHARggBwAAAAVBmsAh1AEYIAcAAAAFQZrgIdQBGCAHARggBwAAAAVBmwAl1AEYIAcBGCAHAAAABUGbICnUARggBw==";
+function awakeVideoEl(){
+  if(awakeVideo) return awakeVideo;
+  const v=document.createElement("video");
+  v.setAttribute("playsinline",""); v.setAttribute("webkit-playsinline",""); v.setAttribute("loop",""); v.setAttribute("title","keep-awake");
+  v.muted=false; v.volume=0.01; v.preload="auto"; v.src=KEEP_MP4;
+  v.style.cssText="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.02;pointer-events:none;z-index:-1;";
+  document.body.appendChild(v);
+  awakeVideo=v;
+  return v;
 }
-function releaseAwake(){ try{ wakeLock && wakeLock.release(); }catch(e){} wakeLock=null; }
+/* 画面をたたいた瞬間（ユーザー操作の中）に予備の動画を再生開始しておく。iPhoneは操作の中でしか動画を始められないため */
+function primeVideo(){
+  if(!active || awakeMode==="lock") return;
+  try{ const v=awakeVideoEl(); const pr=v.play(); if(pr && pr.then) pr.then(()=>{ if(awakeMode!=="lock") setAwake("video"); }).catch(()=>{}); }catch(e){}
+}
+function stopVideo(){ try{ if(awakeVideo){ awakeVideo.pause(); awakeVideo.currentTime=0; } }catch(e){} }
+function setAwake(mode){
+  awakeMode=mode;
+  const txt = mode==="lock" ? "画面の消灯防止：有効" : mode==="video" ? "画面の消灯防止：有効（予備方式）" : "画面の消灯防止：できていません";
+  $("awakeText").textContent=txt;
+  $("awakeDot").classList.toggle("ok", mode!=="none");
+  $("awakeFix").classList.toggle("show", mode==="none" && !!active);
+  if(mode==="lock") stopVideo();
+  updateDark();
+}
+async function keepAwake(){
+  if(!active){ return; }
+  if(document.visibilityState!=="visible") return;
+  if("wakeLock" in navigator){
+    try{
+      if(wakeLock && !wakeLock.released){ setAwake("lock"); return; }
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", ()=>{           // OSに解除されたら（画面を消した・他アプリへ等）表示中なら取り直す
+        wakeLock=null;
+        setTimeout(()=>{ if(active && !wakeLock && document.visibilityState==="visible") keepAwake(); }, 300);
+      });
+      setAwake("lock");
+      return;
+    }catch(e){ wakeLock=null; }
+  }
+  /* Wake Lock が使えない／拒否された → 動画方式へ */
+  const v=awakeVideoEl();
+  if(!v.paused && !v.ended){ setAwake("video"); return; }
+  try{
+    await v.play();
+    setAwake("video");
+  }catch(e){
+    setAwake("none");                                     // 操作の外からは動画を始められない：次のタップで primeVideo が拾う
+  }
+}
+function releaseAwake(){
+  try{ wakeLock && wakeLock.release(); }catch(e){}
+  wakeLock=null; stopVideo();
+  awakeMode="none";
+  $("awakeFix").classList.remove("show");
+  $("awakeText").textContent="画面の消灯防止：開始すると有効になります"; $("awakeDot").classList.remove("ok");
+}
 document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState==="visible" && active){
     keepAwake();
-    recordPoint(false);          // 画面に戻ったらすぐ1点記録
+    onResume();                  // 画面に戻ったら位置を取り直してすぐ1点記録
   }
 });
-document.addEventListener("click", ()=>{ if(active) keepAwake(); });
+document.addEventListener("click", ()=>{ if(active){ primeVideo(); keepAwake(); } });
+document.addEventListener("touchend", ()=>{ if(active){ primeVideo(); } }, {passive:true});
+
+/* ---------- スリープ検知と復帰処理 ----------
+   1秒ごとのタイマーが大きく飛んでいたら、その間スリープ（または他アプリ）で止まっていたと判断する */
+let lastTick=Date.now(), gapTotal=0, gapCount=0, resumeBusy=false, lastResumeAt=0;
+function checkSleepGap(){
+  const now=Date.now(), d=now-lastTick; lastTick=now;
+  if(active && d > 20000){                                   // 20秒以上タイマーが止まっていた＝スリープしていた
+    gapTotal+=d; gapCount++;
+    try{ navigator.vibrate && navigator.vibrate([120,80,120]); }catch(e){}
+    showWarn(`画面が消えて約${Math.max(1,Math.round(d/60000))}分間 記録が止まっていました（これまで${gapCount}回・合計 約${Math.max(1,Math.round(gapTotal/60000))}分）。復帰して記録を再開しました。画面の消灯防止の設定をご確認ください`, 180);
+    onResume();
+  }
+}
+async function onResume(){
+  if(!active || resumeBusy) return;
+  if(Date.now()-lastResumeAt < 20000) return;                // 直前に復帰処理をしたばかりなら二重にしない
+  resumeBusy=true; lastResumeAt=Date.now();
+  try{
+    /* 位置は古い可能性が高いので取り直してから記録する */
+    await new Promise(res=>{
+      if(!navigator.geolocation){ res(); return; }
+      navigator.geolocation.getCurrentPosition(p=>{
+        lastFix={lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, t:Date.now()};
+        res();
+      }, ()=>res(), {enableHighAccuracy:true, maximumAge:0, timeout:20000});
+    });
+    if(active) await recordPoint(true);
+    if(dark) ecoGps(true);                                     // 省電力中なら1分おきのGPSを取り直す
+    flushPending();
+  }finally{ resumeBusy=false; }
+}
 
 /* ================================================================
    記録（開始・地点記録・終了）
@@ -766,29 +670,27 @@ async function startRec(){
   if(!pid){ toast("配るビラを選んでください", true); return; }
   const staff = $("staff").value.trim();
   const p = pams.find(x=>x.id===pid);
-  const rr = routes.find(x=>x.id===$("selRoute").value) || null;
   const btn=$("btnStart"); btn.disabled=true; btn.textContent="開始しています…";
+  /* 予備の動画をタップの中で一度だけ再生開始しておく（iPhoneは操作の外から動画を始められないため）。Wake Lock が取れれば自動で止める */
+  try{ const v=awakeVideoEl(); const pr=v.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
   try{
     const rows = await api(`/rest/v1/flyer_logs`, {method:"POST", headers:JSONR, body:JSON.stringify({
-      started_at:new Date().toISOString(), staff:staff||null, pamphlet_id:pid, pamphlet_name:p?p.name:null, status:"recording",
-      purpose_map_id: rr ? rr.id : null
+      started_at:new Date().toISOString(), staff:staff||null, pamphlet_id:pid, pamphlet_name:p?p.name:null, status:"recording"
     })});
     const log = rows[0];
     localStorage.setItem("flyer_staff", staff);
     localStorage.setItem("flyer_last_pam", String(pid));
     active = { logId:log.id, startedAt:log.started_at, pid, pname:p?p.name:"", staff,
-               lastPt:null, lastPtAt:0, lastGeo:null, geoCalls:0, distance:0,
-               routeId: rr ? rr.id : null, routeTitle: rr ? rr.title : "", routeDone:0 };
+               lastPt:null, lastPtAt:0, lastGeo:null, geoCalls:0, distance:0 };
     points = [];
-    route = rr ? routeFromRow(rr) : null;
-    routeNextIdx=null; routeLastDone=null; routeSkipped=new Set();
-    pickNext(); renderRoute();
+    gapTotal=0; gapCount=0;
     saveActive();
     beginTracking();
     showView("rec");
     toast("配布の記録を開始しました");
   }catch(e){
     toast("開始できませんでした："+e.message, true);
+    stopVideo();
   }finally{
     btn.disabled=false; btn.textContent="配布を開始";
   }
@@ -799,7 +701,8 @@ function beginTracking(){
   keepAwake();
   clearInterval(recTimer); clearInterval(clockTimer);
   recTimer = setInterval(()=>{ if(!ecoTimer) recordPoint(false); }, INTERVAL_SEC*1000);   // 省電力中は取得時に記録するので二重にしない
-  clockTimer = setInterval(updateClock, 1000);
+  lastTick=Date.now();
+  clockTimer = setInterval(()=>{ checkSleepGap(); updateClock(); }, 1000);
   updateClock();
   resetIdle();
   // 最初の1点は位置が取れ次第すぐ記録
@@ -815,11 +718,16 @@ function beginTracking(){
 function updateClock(){
   if(!active) return;
   $("recTime").textContent = fmtDur(Date.now() - new Date(active.startedAt).getTime());
-  $("recStat").textContent = `${active.pname||"ビラ"}／記録 ${points.length}地点／約${fmtKm(active.distance)}`
-    + (route ? `／建物 ${route.items.length-routePending().length}／${route.items.length}` : "");
+  $("recStat").textContent = `${active.pname||"ビラ"}／記録 ${points.length}地点／約${fmtKm(active.distance)}`;
   updateDark();
 }
-function showWarn(msg){ const w=$("recWarn"); w.textContent=msg||""; w.classList.toggle("show", !!msg); }
+let stickyUntil=0;
+function showWarn(msg, stickySec){
+  if(!msg && Date.now()<stickyUntil) return;               // スリープ通知などは地点記録で消さず、しばらく残す
+  stickyUntil = (msg && stickySec) ? Date.now()+stickySec*1000 : 0;
+  const w=$("recWarn"); w.textContent=msg||""; w.classList.toggle("show", !!msg);
+  updateDark();
+}
 
 let recording=false;
 async function recordPoint(manual){
@@ -860,7 +768,6 @@ async function recordPoint(manual){
     $("hereTown").textContent = town || "（町名を取得できませんでした）";
     $("hereAddr").textContent = address && address!==town ? address : "";
     drawRec();
-    if(route){ pickNext(); renderRoute(); }
     updateClock();
   }finally{ recording=false; }
 }
@@ -907,7 +814,6 @@ async function openStop(){
   $("stopSum").innerHTML = `
     <b>${esc(active.pname||"ビラ")}</b>　${fmtT(active.startedAt)}〜（${fmtDur(Date.now()-new Date(active.startedAt).getTime())}）<br>
     記録 ${points.length}地点／約${fmtKm(active.distance)}<br>
-    ${route? `配布ルート「${esc(route.title)}」：今回 ${route.items.filter(x=>x.done&&x.done_log_id===active.logId).length}件配布／残り ${routePending().length}件<br>`:""}
     ${towns.length? `<div class="towns">${towns.map(t=>`<span>${esc(t)}</span>`).join("")}</div>`:""}`;
   $("mStop").classList.add("show");
 }
@@ -933,8 +839,7 @@ async function finishRec(){
     const body={
       ended_at:ended.toISOString(), minutes, distance_m:Math.round(active.distance),
       items:[{pamphlet_id:active.pid, name:active.pname, count}], total_count:count,
-      towns, memo:$("memo").value.trim()||null, status:"done",
-      route_done: route ? route.items.filter(x=>x.done&&x.done_log_id===active.logId).length : 0
+      towns, memo:[$("memo").value.trim(), gapCount?`（画面消灯で記録が${gapCount}回・約${Math.max(1,Math.round(gapTotal/60000))}分止まりました）`:""].filter(Boolean).join(" ")||null, status:"done"
     };
     await api(`/rest/v1/flyer_logs?id=eq.${active.logId}`, {method:"PATCH", headers:JSONH, body:JSON.stringify(body)});
     endTracking();
@@ -970,12 +875,7 @@ function endTracking(){
   startWatch();                       // 開始前画面の位置情報表示のため常時監視に戻す
   releaseAwake();
   active=null; points=[]; saveActive();
-  route=null; routeNextIdx=null; routeLastDone=null; routeSkipped=new Set();
-  if(routeLayer) routeLayer.clearLayers();
-  $("routePanel").style.display="none";
   if(recLine){ recLine.setLatLngs([]); recDots.clearLayers(); }
-  if(recArrows) recArrows.clearLayers();
-  loadRoutes();                       // 未配布件数を最新にする
 }
 
 /* 記録中の地点をサーバー＋端末の未送信分から読み直す（通信できなければ後で再試行） */
@@ -1003,7 +903,6 @@ async function resumeIfActive(){
   if(!a) return;
   active=a;
   await reloadActivePoints();
-  await restoreRoute();
   const last=points[points.length-1];
   if(last){ $("hereTown").textContent=last.town||"—"; $("hereAddr").textContent=last.address&&last.address!==last.town?last.address:""; }
   beginTracking();
@@ -1014,44 +913,8 @@ async function resumeIfActive(){
 /* ================================================================
    地図（記録中）
 ================================================================ */
-/* ---------- 軌跡の向き矢印（Googleマップ風の白い「›」を一定間隔で並べる） ---------- */
-const ARROW_PX  = 70;    // 矢印の間隔（画面上のピクセル）
-const ARROW_MAX = 600;   // 1つの地図に描く矢印の上限（重くならないように）
-function arrowIcon(deg, col){
-  return L.divIcon({className:"trk-arrow", iconSize:[20,20], iconAnchor:[10,10],
-    html:`<svg width="20" height="20" viewBox="0 0 20 20" style="transform:rotate(${deg.toFixed(1)}deg)">
-      <path d="M6.5 4.5 L13.5 10 L6.5 15.5" fill="none" stroke="${col}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M6.5 4.5 L13.5 10 L6.5 15.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`});
-}
-function arrowPane(m){
-  if(!m.getPane("arrows")){ m.createPane("arrows"); m.getPane("arrows").style.zIndex=450; m.getPane("arrows").style.pointerEvents="none"; }
-}
-/* tracks: [{ll:[[lat,lng],…], col}]。表示範囲（少し広め）の中だけに置く */
-function drawArrows(m, layer, tracks){
-  layer.clearLayers();
-  const view=m.getBounds().pad(0.3);
-  let n=0;
-  for(const t of tracks){
-    const pts=t.ll.map(x=>m.latLngToLayerPoint(x));
-    let next=ARROW_PX/2;                       // 線の始まりから最初の矢印までの距離
-    for(let i=0;i<pts.length-1 && n<ARROW_MAX;i++){
-      const a=pts[i], b=pts[i+1], len=a.distanceTo(b);
-      if(len<1) continue;
-      if(dist(t.ll[i][0],t.ll[i][1],t.ll[i+1][0],t.ll[i+1][1])>=2000){ next=ARROW_PX/2; continue; }   // GPSの飛びには付けない
-      const deg=Math.atan2(b.y-a.y, b.x-a.x)*180/Math.PI;
-      while(next<len && n<ARROW_MAX){
-        const ll=m.layerPointToLatLng(L.point(a.x+(b.x-a.x)*next/len, a.y+(b.y-a.y)*next/len));
-        if(view.contains(ll)){ L.marker(ll,{icon:arrowIcon(deg,t.col), pane:"arrows", interactive:false, keyboard:false}).addTo(layer); n++; }
-        next+=ARROW_PX;
-      }
-      next-=len;
-    }
-  }
-}
-
 const TILE="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTR='&copy; OpenStreetMap contributors';
-let recArrows=null;
 let recMap=null, recLine=null, recDots=null, meMarker=null, recFollow=true;
 function initRecMap(){
   if(recMap){ setTimeout(()=>{ recMap.invalidateSize(); drawRec(); },60); return; }
@@ -1059,14 +922,9 @@ function initRecMap(){
   L.tileLayer(TILE,{maxZoom:19, attribution:ATTR}).addTo(recMap);
   recLine=L.polyline([], {color:"#D93025", weight:5, opacity:.85}).addTo(recMap);
   recDots=L.layerGroup().addTo(recMap);
-  arrowPane(recMap);
-  recArrows=L.layerGroup().addTo(recMap);
-  recMap.on("moveend", drawRecArrows);
   const c = lastFix ? [lastFix.lat,lastFix.lng] : [35.40,139.62];
   recMap.setView(c, 17);
   recMap.on("dragstart", ()=>{ recFollow=false; });
-  addFullscreenControl(recMap);
-  addWardLayer(recMap);
   setTimeout(()=>{ recMap.invalidateSize(); drawRec(); },60);
 }
 function drawRec(){
@@ -1079,14 +937,7 @@ function drawRec(){
     L.circleMarker([p.lat,p.lng],{radius:4, color:"#fff", weight:1.5, fillColor:col, fillOpacity:1})
       .bindPopup(`${fmtT(p.ts)}<br>${esc(p.address||p.town||"")}`).addTo(recDots);
   });
-  drawRecArrows();
   updateMe();
-  drawRoute();
-}
-function drawRecArrows(){
-  if(!recMap || !recArrows) return;
-  if(!active || dark){ if(!active) recArrows.clearLayers(); return; }
-  drawArrows(recMap, recArrows, [{ll:points.map(p=>[p.lat,p.lng]), col:pamColor(active.pid)}]);
 }
 function updateMe(){
   if(!recMap || !lastFix || dark) return;
@@ -1142,18 +993,13 @@ async function loadHist(){
   await histLoading; histLoading=null;
 }
 
-let histMap=null, histLayer=null, histFitted=false, histArrows=null, histTracks=[];
+let histMap=null, histLayer=null, histFitted=false;
 function initHistMap(){
   if(histMap){ setTimeout(()=>histMap.invalidateSize(),60); return; }
   histMap=L.map("histMap",{zoomControl:true}).setView([35.40,139.62],14);
   L.tileLayer(TILE,{maxZoom:19, attribution:ATTR}).addTo(histMap);
   histLayer=L.layerGroup().addTo(histMap);
-  arrowPane(histMap);
-  histArrows=L.layerGroup().addTo(histMap);
-  histMap.on("moveend", ()=>drawArrows(histMap, histArrows, histTracks));
   addLocateControl(histMap);
-  addFullscreenControl(histMap);
-  addWardLayer(histMap);
   setTimeout(()=>histMap.invalidateSize(),60);
 }
 /* ---------- 現在地ボタン（Googleマップと同じ青い点。押したときだけ表示し、もう一度押すと消す） ---------- */
@@ -1194,66 +1040,7 @@ function addLocateControl(m){
   }
 }
 
-/* ---------- 磯子区の境界線 ----------
-   出典：国土数値情報（行政区域データ）国土交通省 ／ niiyz/JapanCityGeoJson（コード14107）を加工
-   ISOGO = [ ポリゴン[ 外周[[lat,lng],…], 穴…], … ] */
-const WARD_COLOR="#6A1B9A";   // 境界線の色
-const WARD_WEIGHT=6;          // 境界線の太さ（px）
-const WARD_MASK=0.12;         // 区の外側を暗くする濃さ（0で暗くしない）
-const ISOGO=[[[[35.41204,139.60584],[35.41209,139.60572],[35.41212,139.60565],[35.4122,139.60566],[35.41241,139.60574],[35.41273,139.60573],[35.41353,139.60631],[35.41383,139.60614],[35.41401,139.60609],[35.41406,139.6062],[35.41431,139.6062],[35.41441,139.60635],[35.41456,139.60636],[35.41468,139.60641],[35.41477,139.60652],[35.41517,139.60673],[35.41524,139.60676],[35.41535,139.60681],[35.41561,139.60694],[35.41597,139.60715],[35.416,139.60705],[35.4162,139.60713],[35.41628,139.607],[35.41641,139.60704],[35.41667,139.60703],[35.41676,139.60703],[35.41687,139.60702],[35.41716,139.60702],[35.41732,139.60701],[35.41759,139.60707],[35.418,139.60707],[35.41818,139.60707],[35.41837,139.60704],[35.41843,139.60703],[35.41849,139.60726],[35.4186,139.60731],[35.41869,139.60742],[35.41875,139.60765],[35.4188,139.60774],[35.41886,139.60753],[35.41922,139.60714],[35.41942,139.60727],[35.41965,139.60749],[35.41981,139.6075],[35.41996,139.60749],[35.42003,139.60769],[35.42012,139.60792],[35.42026,139.60833],[35.42027,139.60837],[35.4204,139.6087],[35.42048,139.60892],[35.42102,139.6089],[35.42116,139.60911],[35.42127,139.60925],[35.42135,139.60934],[35.42139,139.60947],[35.42152,139.60958],[35.42161,139.60967],[35.42158,139.60982],[35.42152,139.60996],[35.42151,139.61009],[35.42157,139.61022],[35.42168,139.61026],[35.4221,139.61029],[35.42211,139.61029],[35.42225,139.61018],[35.42238,139.61018],[35.42243,139.61028],[35.42253,139.61029],[35.42266,139.61026],[35.42291,139.61035],[35.42325,139.6106],[35.42335,139.61078],[35.42353,139.61085],[35.42356,139.61089],[35.42359,139.61094],[35.42357,139.61107],[35.42348,139.61121],[35.42343,139.61135],[35.42341,139.61155],[35.42324,139.61195],[35.423,139.61221],[35.42274,139.6125],[35.42263,139.61264],[35.42262,139.61267],[35.42252,139.61288],[35.42225,139.6132],[35.42249,139.61331],[35.42263,139.61346],[35.4227,139.61363],[35.42269,139.61398],[35.4227,139.61412],[35.42279,139.61421],[35.42298,139.6143],[35.42299,139.61445],[35.4232,139.61476],[35.4233,139.61492],[35.42335,139.61499],[35.42342,139.61509],[35.42346,139.61515],[35.42352,139.61519],[35.42364,139.61527],[35.4238,139.61537],[35.42406,139.61537],[35.42425,139.61539],[35.4244,139.61545],[35.42449,139.61555],[35.42461,139.61571],[35.42467,139.6159],[35.42467,139.61611],[35.42485,139.61617],[35.425,139.61625],[35.42509,139.61629],[35.42526,139.61635],[35.42535,139.61644],[35.42542,139.61661],[35.42542,139.61667],[35.42537,139.61708],[35.42551,139.61727],[35.42556,139.61739],[35.42562,139.61761],[35.42562,139.61772],[35.42566,139.61771],[35.42565,139.61787],[35.42556,139.61814],[35.42546,139.61852],[35.42575,139.61902],[35.42582,139.61912],[35.42573,139.61938],[35.42557,139.6194],[35.42562,139.6199],[35.42559,139.62004],[35.4256,139.62021],[35.42561,139.6205],[35.42572,139.62048],[35.42606,139.62028],[35.42618,139.62027],[35.42632,139.62028],[35.42652,139.62032],[35.42665,139.62031],[35.42665,139.62084],[35.42666,139.62156],[35.42667,139.62179],[35.42659,139.62218],[35.4266,139.62249],[35.42661,139.62258],[35.42662,139.62278],[35.42663,139.62284],[35.42665,139.623],[35.42665,139.62302],[35.42666,139.62312],[35.42664,139.62313],[35.42643,139.62323],[35.42642,139.62337],[35.42643,139.62354],[35.42649,139.6237],[35.42662,139.62398],[35.42675,139.62425],[35.42698,139.62463],[35.42708,139.62487],[35.42714,139.625],[35.42718,139.62508],[35.42723,139.62522],[35.42728,139.62535],[35.42737,139.62581],[35.42745,139.62608],[35.42761,139.62623],[35.42771,139.62653],[35.42781,139.6269],[35.42788,139.62708],[35.42794,139.62729],[35.42764,139.62775],[35.42742,139.62778],[35.42739,139.62793],[35.42731,139.62821],[35.42718,139.62845],[35.42701,139.62863],[35.42693,139.6287],[35.42679,139.62876],[35.42658,139.62889],[35.42642,139.62915],[35.42632,139.62932],[35.42601,139.62885],[35.42589,139.62858],[35.42577,139.62833],[35.42538,139.62815],[35.42511,139.628],[35.42502,139.62798],[35.425,139.62799],[35.42455,139.62812],[35.42437,139.62815],[35.42424,139.62813],[35.42407,139.62808],[35.42395,139.62815],[35.42388,139.62835],[35.42374,139.62856],[35.42344,139.62893],[35.42337,139.62911],[35.42326,139.62925],[35.42315,139.62936],[35.42303,139.6295],[35.42288,139.62962],[35.42265,139.62979],[35.42243,139.62991],[35.4223,139.62997],[35.42209,139.63006],[35.42191,139.63003],[35.42164,139.63006],[35.42149,139.63019],[35.42136,139.6305],[35.4211,139.63066],[35.4208,139.63078],[35.42065,139.63089],[35.42031,139.63124],[35.42034,139.63161],[35.42016,139.63182],[35.41986,139.63205],[35.41971,139.63206],[35.41947,139.63245],[35.41913,139.63244],[35.41901,139.63269],[35.41892,139.63283],[35.4188,139.63305],[35.41871,139.63328],[35.4187,139.63333],[35.4187,139.63334],[35.41859,139.63352],[35.41849,139.63385],[35.41851,139.6343],[35.41855,139.63461],[35.41857,139.63478],[35.41857,139.63506],[35.41859,139.63526],[35.41865,139.63562],[35.41875,139.63589],[35.41883,139.63613],[35.41883,139.63639],[35.41883,139.63655],[35.41883,139.63669],[35.41886,139.63688],[35.41889,139.63707],[35.4189,139.63712],[35.41893,139.63737],[35.41901,139.63772],[35.41906,139.63813],[35.41907,139.63833],[35.41901,139.63863],[35.419,139.63866],[35.41899,139.63868],[35.41897,139.6387],[35.41896,139.63871],[35.41862,139.63869],[35.41815,139.63873],[35.41783,139.63882],[35.41774,139.63908],[35.41763,139.63912],[35.4173,139.63922],[35.41726,139.63923],[35.41718,139.63925],[35.41695,139.63934],[35.41681,139.63937],[35.41667,139.6394],[35.41645,139.63945],[35.4162,139.6395],[35.41618,139.63951],[35.41593,139.63953],[35.41566,139.63954],[35.41523,139.63954],[35.4151,139.63956],[35.41471,139.63976],[35.41455,139.63984],[35.41485,139.64059],[35.41475,139.64066],[35.41472,139.64068],[35.41449,139.64083],[35.41376,139.64122],[35.41336,139.64146],[35.41303,139.64166],[35.41301,139.64167],[35.413,139.64167],[35.41269,139.64184],[35.41258,139.64189],[35.41237,139.64199],[35.41188,139.64229],[35.41177,139.64234],[35.41169,139.64236],[35.41167,139.64237],[35.4116,139.64239],[35.41152,139.64217],[35.41153,139.64216],[35.41138,139.64177],[35.41134,139.64167],[35.4112,139.64129],[35.41101,139.64077],[35.41043,139.63924],[35.40991,139.63953],[35.4099,139.63953],[35.40988,139.63947],[35.40988,139.63946],[35.41041,139.63917],[35.4098,139.63757],[35.40933,139.63631],[35.4093,139.63632],[35.40876,139.63726],[35.40875,139.63726],[35.40868,139.6372],[35.40868,139.63719],[35.40924,139.63623],[35.40929,139.6362],[35.40928,139.63619],[35.40889,139.63515],[35.40886,139.63506],[35.40883,139.63508],[35.40879,139.63515],[35.40835,139.6359],[35.40833,139.63589],[35.40827,139.63583],[35.40833,139.63572],[35.40867,139.63515],[35.40876,139.63498],[35.40881,139.63495],[35.40839,139.63381],[35.40836,139.63383],[35.40833,139.63387],[35.40815,139.63419],[35.40788,139.63465],[35.4078,139.63459],[35.40815,139.63398],[35.40829,139.63373],[35.40833,139.6337],[35.40834,139.6337],[35.40833,139.63368],[35.40833,139.63367],[35.40833,139.63366],[35.40833,139.63363],[35.40835,139.63354],[35.40848,139.63345],[35.40846,139.63341],[35.40834,139.63333],[35.40833,139.63333],[35.40814,139.63321],[35.4081,139.63318],[35.40811,139.63313],[35.40812,139.63313],[35.40814,139.63315],[35.40833,139.63327],[35.40843,139.63333],[35.40849,139.63337],[35.40851,139.63342],[35.40863,139.63333],[35.4089,139.63313],[35.40888,139.63309],[35.40851,139.63286],[35.40854,139.63281],[35.40891,139.63305],[35.40893,139.6331],[35.40896,139.63308],[35.40931,139.63281],[35.4093,139.63277],[35.40894,139.63254],[35.40896,139.63249],[35.40933,139.63273],[35.40935,139.63278],[35.40973,139.63248],[35.40971,139.63245],[35.40935,139.63221],[35.40938,139.63217],[35.40975,139.63241],[35.40977,139.63245],[35.40983,139.63241],[35.41046,139.63191],[35.41166,139.63099],[35.41166,139.63098],[35.41172,139.63093],[35.41173,139.63094],[35.41256,139.6303],[35.41255,139.63029],[35.41269,139.63018],[35.4127,139.6302],[35.41284,139.63008],[35.4129,139.63004],[35.41316,139.62984],[35.41318,139.62983],[35.41319,139.62982],[35.41321,139.6298],[35.41326,139.62977],[35.41332,139.62972],[35.41336,139.6297],[35.41318,139.62935],[35.41314,139.62938],[35.41308,139.62942],[35.41307,139.62943],[35.41306,139.62943],[35.41287,139.62958],[35.41265,139.62974],[35.412,139.63022],[35.41204,139.63031],[35.41103,139.63105],[35.41099,139.63097],[35.41088,139.63095],[35.41039,139.63133],[35.41027,139.6313],[35.41013,139.63101],[35.41015,139.6309],[35.41058,139.63058],[35.41028,139.63004],[35.41021,139.6301],[35.41017,139.63001],[35.41023,139.62996],[35.41016,139.62983],[35.41011,139.62973],[35.4101,139.62974],[35.41003,139.6296],[35.41007,139.62958],[35.41005,139.62954],[35.4095,139.62844],[35.40914,139.62772],[35.40871,139.62803],[35.40877,139.62815],[35.40867,139.62822],[35.40865,139.62817],[35.40867,139.62815],[35.40868,139.62813],[35.40865,139.62808],[35.40833,139.62832],[35.40814,139.62847],[35.40804,139.62853],[35.408,139.62856],[35.40766,139.62881],[35.40767,139.62884],[35.40766,139.62886],[35.40767,139.62893],[35.40771,139.62902],[35.40757,139.62912],[35.40748,139.62895],[35.40692,139.62936],[35.40689,139.62939],[35.40602,139.63002],[35.40583,139.63017],[35.40498,139.63079],[35.40493,139.63094],[35.40481,139.6313],[35.40493,139.63193],[35.40493,139.63194],[35.40515,139.6331],[35.4052,139.63333],[35.40534,139.63411],[35.40553,139.63512],[35.40554,139.63515],[35.40568,139.63591],[35.40582,139.63663],[35.40597,139.63742],[35.40619,139.63857],[35.40619,139.63862],[35.40623,139.63861],[35.40625,139.63866],[35.4062,139.63867],[35.40634,139.63937],[35.40633,139.63938],[35.40637,139.6396],[35.40638,139.6396],[35.40641,139.63977],[35.40642,139.63981],[35.40638,139.63982],[35.40644,139.64015],[35.40648,139.64014],[35.40649,139.64017],[35.4065,139.64028],[35.40663,139.64024],[35.4069,139.64167],[35.40691,139.64167],[35.40692,139.64176],[35.40693,139.64176],[35.40697,139.64199],[35.40693,139.642],[35.40692,139.64194],[35.4069,139.64194],[35.4069,139.64192],[35.40682,139.64194],[35.40683,139.64199],[35.40683,139.64203],[35.4068,139.64222],[35.40676,139.6423],[35.40651,139.64278],[35.40593,139.6439],[35.4055,139.64475],[35.40536,139.64479],[35.40536,139.64481],[35.40495,139.64493],[35.4046,139.64503],[35.40298,139.64548],[35.40293,139.64547],[35.40286,139.64541],[35.40283,139.64536],[35.40241,139.64314],[35.4024,139.64307],[35.40238,139.64292],[35.40228,139.6424],[35.40218,139.64182],[35.40216,139.64176],[35.40215,139.64167],[35.40213,139.64155],[35.40207,139.64124],[35.40196,139.64068],[35.40181,139.63987],[35.40162,139.63889],[35.40146,139.63804],[35.40136,139.63748],[35.40129,139.63712],[35.4011,139.63614],[35.40092,139.63517],[35.40088,139.635],[35.4008,139.63454],[35.40079,139.63449],[35.40077,139.63438],[35.40055,139.63444],[35.40058,139.63457],[35.40058,139.6346],[35.40059,139.63465],[35.40057,139.63465],[35.40063,139.63495],[35.40052,139.63498],[35.40051,139.63497],[35.40049,139.63489],[35.4005,139.63489],[35.40038,139.6343],[35.40039,139.63428],[35.40045,139.63427],[35.40045,139.63424],[35.40039,139.63426],[35.40038,139.63425],[35.40036,139.63414],[35.40036,139.63413],[35.40043,139.63412],[35.40041,139.63405],[35.40039,139.63406],[35.40039,139.63407],[35.40035,139.63408],[35.40034,139.63408],[35.40022,139.63341],[35.40022,139.6334],[35.40029,139.63338],[35.40028,139.63333],[35.40026,139.63321],[35.4002,139.63323],[35.40018,139.63322],[35.40017,139.63314],[35.40018,139.63312],[35.40026,139.6331],[35.40027,139.6331],[35.40029,139.6332],[35.40027,139.63321],[35.4003,139.63333],[35.40031,139.63337],[35.40031,139.63338],[35.40032,139.63337],[35.40034,139.63348],[35.40047,139.63345],[35.40051,139.63362],[35.40062,139.63359],[35.4006,139.63349],[35.40057,139.63333],[35.40044,139.63263],[35.40038,139.63231],[35.4004,139.6321],[35.40046,139.63194],[35.40054,139.63175],[35.40081,139.63106],[35.40137,139.62965],[35.40148,139.62857],[35.40155,139.62782],[35.4017,139.62619],[35.40164,139.62602],[35.40117,139.6257],[35.40114,139.62576],[35.40108,139.62571],[35.4011,139.62565],[35.40049,139.62523],[35.40048,139.62527],[35.4004,139.62522],[35.40042,139.62518],[35.40016,139.625],[35.4,139.62489],[35.39777,139.62335],[35.39775,139.62334],[35.39773,139.62332],[35.39736,139.62306],[35.39698,139.6228],[35.39609,139.62218],[35.39577,139.62286],[35.39575,139.62285],[35.39572,139.62291],[35.39574,139.62292],[35.39572,139.62296],[35.39568,139.62294],[35.3957,139.6229],[35.39571,139.6229],[35.39574,139.62283],[35.39564,139.62275],[35.39596,139.62211],[35.39594,139.6221],[35.39593,139.62212],[35.39552,139.62202],[35.39535,139.62198],[35.39533,139.62209],[35.39533,139.62211],[35.39461,139.62258],[35.3944,139.62271],[35.39375,139.62312],[35.39309,139.62355],[35.39211,139.62417],[35.39207,139.6242],[35.39209,139.62424],[35.39213,139.62422],[35.3923,139.6246],[35.39219,139.62468],[35.39201,139.62429],[35.39205,139.62427],[35.39203,139.62422],[35.39171,139.62443],[35.39167,139.62461],[35.39167,139.62462],[35.39183,139.625],[35.39193,139.62523],[35.39224,139.62595],[35.39255,139.62667],[35.39286,139.62739],[35.39325,139.6283],[35.39352,139.62892],[35.39357,139.62904],[35.39357,139.62905],[35.39361,139.62914],[35.39396,139.62892],[35.39401,139.62903],[35.39366,139.62924],[35.39374,139.62943],[35.39375,139.62942],[35.3939,139.62978],[35.39391,139.6298],[35.39462,139.62934],[35.39478,139.62924],[35.3948,139.62924],[35.39481,139.62926],[35.39487,139.62938],[35.39485,139.62939],[35.39499,139.62972],[35.39506,139.62969],[35.39507,139.62969],[35.39511,139.62977],[35.39512,139.62977],[35.39514,139.62982],[35.39513,139.62983],[35.39516,139.6299],[35.39517,139.62991],[35.39516,139.62992],[35.39514,139.62995],[35.39528,139.63028],[35.39531,139.63027],[35.39532,139.63028],[35.39532,139.63029],[35.39535,139.63035],[35.39537,139.63035],[35.39539,139.6304],[35.39539,139.63042],[35.39542,139.63049],[35.39542,139.6305],[35.39541,139.63051],[35.39539,139.63053],[35.39551,139.63082],[35.39556,139.63085],[35.39558,139.63086],[35.3956,139.63093],[35.39563,139.63093],[35.39564,139.63098],[35.39563,139.63099],[35.39567,139.63108],[35.39566,139.6311],[35.39564,139.63111],[35.39579,139.63146],[35.39582,139.63144],[35.39586,139.63153],[35.39587,139.63152],[35.39593,139.63167],[35.39573,139.6318],[35.39568,139.63169],[35.39571,139.63167],[35.39497,139.62995],[35.39494,139.62996],[35.39487,139.6298],[35.39493,139.62977],[35.39479,139.62943],[35.39471,139.6294],[35.39462,139.62946],[35.39439,139.62961],[35.39432,139.62965],[35.39395,139.62989],[35.39422,139.63051],[35.39456,139.6313],[35.3945,139.63153],[35.39421,139.63171],[35.39383,139.63196],[35.39337,139.63226],[35.39331,139.63247],[35.39338,139.63264],[35.39339,139.63263],[35.39345,139.63276],[35.39344,139.63277],[35.39365,139.63324],[35.39366,139.63323],[35.3937,139.63333],[35.3937,139.63334],[35.39369,139.63335],[35.3938,139.63358],[35.39384,139.63369],[35.39395,139.63376],[35.39408,139.63407],[35.39409,139.63407],[35.39412,139.63412],[35.39411,139.63414],[35.39423,139.6344],[35.39424,139.63442],[35.39425,139.63441],[35.39427,139.63448],[35.39427,139.63449],[35.39427,139.6345],[35.39457,139.63518],[35.39463,139.63532],[35.39498,139.63612],[35.39504,139.63624],[35.3949,139.63632],[35.39485,139.6362],[35.39486,139.63619],[35.39468,139.63577],[35.39466,139.63577],[35.39463,139.6357],[35.39464,139.63569],[35.39463,139.63566],[35.39442,139.63518],[35.39384,139.63385],[35.39382,139.63386],[35.39381,139.63392],[35.39362,139.63408],[35.39361,139.6341],[35.39246,139.63512],[35.39236,139.63519],[35.39218,139.63531],[35.39215,139.63542],[35.39305,139.6375],[35.39293,139.63757],[35.39203,139.63549],[35.39194,139.63546],[35.39167,139.63564],[35.39141,139.6358],[35.39121,139.63594],[35.39084,139.63618],[35.39052,139.63638],[35.39033,139.63651],[35.39031,139.63646],[35.39026,139.63649],[35.39028,139.63654],[35.39029,139.63653],[35.39093,139.63803],[35.39089,139.63805],[35.39095,139.6382],[35.39099,139.63818],[35.39101,139.63817],[35.39111,139.6384],[35.3909,139.63854],[35.39085,139.63841],[35.39092,139.63837],[35.39091,139.63833],[35.39089,139.63834],[35.39088,139.63831],[35.39086,139.63826],[35.39085,139.63826],[35.39087,139.63825],[35.3909,139.63823],[35.39084,139.63808],[35.39081,139.6381],[35.3908,139.6381],[35.39003,139.63632],[35.39004,139.63631],[35.39,139.63623],[35.38999,139.63623],[35.38998,139.63621],[35.39011,139.63613],[35.39016,139.6361],[35.3901,139.63598],[35.38999,139.63593],[35.38989,139.63599],[35.38984,139.63586],[35.3896,139.63531],[35.38955,139.63519],[35.38887,139.6336],[35.38875,139.63333],[35.38865,139.6331],[35.38816,139.63197],[35.38786,139.63127],[35.38737,139.63014],[35.38712,139.62955],[35.38706,139.62942],[35.38696,139.62917],[35.38658,139.62829],[35.38622,139.62746],[35.38621,139.62743],[35.3861,139.62749],[35.38605,139.62738],[35.38599,139.62741],[35.3859,139.62747],[35.38589,139.62748],[35.38589,139.62749],[35.38556,139.62769],[35.38516,139.62795],[35.38425,139.62853],[35.38416,139.62859],[35.38414,139.62869],[35.38411,139.62882],[35.38403,139.62879],[35.384,139.62889],[35.38408,139.62892],[35.38405,139.62905],[35.38403,139.62914],[35.38398,139.6293],[35.38333,139.62906],[35.38324,139.62903],[35.38271,139.62881],[35.38237,139.62868],[35.38212,139.62845],[35.38176,139.6273],[35.38179,139.6268],[35.38172,139.62654],[35.38156,139.62601],[35.38143,139.62558],[35.38124,139.625],[35.38122,139.62493],[35.38112,139.62456],[35.38097,139.62415],[35.3808,139.62373],[35.38075,139.62352],[35.3805,139.6234],[35.38036,139.6233],[35.38024,139.62312],[35.38012,139.62301],[35.38001,139.62287],[35.37994,139.62279],[35.37986,139.62273],[35.37978,139.62265],[35.3797,139.62253],[35.37962,139.62243],[35.37947,139.62237],[35.37914,139.62234],[35.37908,139.62235],[35.379,139.62235],[35.37882,139.6223],[35.3787,139.62217],[35.37832,139.6219],[35.37827,139.62168],[35.37811,139.62166],[35.37782,139.62165],[35.37747,139.62174],[35.37731,139.62174],[35.37685,139.62152],[35.37652,139.62149],[35.37601,139.62149],[35.37585,139.62153],[35.37572,139.62142],[35.37537,139.62112],[35.37522,139.62134],[35.37517,139.62127],[35.37502,139.62141],[35.375,139.62142],[35.37485,139.62149],[35.3747,139.62154],[35.37465,139.62135],[35.37387,139.62162],[35.37381,139.62134],[35.37355,139.62142],[35.37359,139.6216],[35.37332,139.62173],[35.37299,139.62184],[35.37285,139.6212],[35.37274,139.6207],[35.3727,139.62048],[35.37263,139.62023],[35.37249,139.62011],[35.37245,139.62009],[35.37227,139.61993],[35.3721,139.61973],[35.37199,139.61957],[35.37184,139.61936],[35.37179,139.61929],[35.37172,139.61915],[35.37148,139.61913],[35.3714,139.6191],[35.37128,139.61903],[35.37116,139.61893],[35.37113,139.61889],[35.37084,139.61861],[35.3708,139.61863],[35.37069,139.61868],[35.37055,139.6187],[35.37047,139.61867],[35.37038,139.61863],[35.37027,139.61856],[35.3701,139.61836],[35.3701,139.61809],[35.36976,139.6182],[35.36933,139.61829],[35.36906,139.61837],[35.36883,139.61841],[35.36845,139.61818],[35.36833,139.61813],[35.36821,139.61804],[35.36817,139.61787],[35.36803,139.6178],[35.36776,139.61762],[35.36763,139.61754],[35.36751,139.61743],[35.36752,139.61732],[35.3675,139.61718],[35.36744,139.61687],[35.36735,139.61689],[35.3672,139.61698],[35.36712,139.61682],[35.3671,139.61667],[35.3671,139.61662],[35.36696,139.61662],[35.36693,139.61631],[35.36667,139.61633],[35.36657,139.61634],[35.36652,139.61607],[35.36648,139.61563],[35.36647,139.61547],[35.36643,139.61508],[35.36642,139.61494],[35.36641,139.61461],[35.36628,139.6145],[35.36612,139.61451],[35.36598,139.61456],[35.36545,139.61435],[35.36529,139.61432],[35.36512,139.61426],[35.36468,139.61408],[35.36457,139.614],[35.36435,139.61384],[35.36433,139.61353],[35.36442,139.61346],[35.36475,139.61341],[35.36492,139.61354],[35.36518,139.61351],[35.36522,139.61341],[35.36525,139.61324],[35.36526,139.61304],[35.36512,139.61302],[35.36505,139.61296],[35.36509,139.61286],[35.36496,139.61277],[35.3649,139.61284],[35.36445,139.61284],[35.36382,139.61285],[35.36336,139.61288],[35.36326,139.61221],[35.36298,139.61109],[35.36332,139.61099],[35.3637,139.6109],[35.36397,139.61081],[35.36425,139.61058],[35.36402,139.61017],[35.36387,139.60988],[35.36375,139.61001],[35.36348,139.60995],[35.36345,139.60976],[35.36341,139.60966],[35.36335,139.60964],[35.36333,139.6097],[35.36322,139.60982],[35.36312,139.60986],[35.36292,139.60996],[35.36288,139.61005],[35.36286,139.61012],[35.36274,139.61017],[35.36259,139.61018],[35.36247,139.61018],[35.3623,139.61017],[35.36216,139.61005],[35.36208,139.60998],[35.36201,139.60994],[35.36191,139.61],[35.36187,139.6101],[35.36178,139.61017],[35.36166,139.61015],[35.36158,139.61008],[35.36146,139.61019],[35.36143,139.61031],[35.3613,139.61034],[35.36117,139.61025],[35.36111,139.61003],[35.36112,139.60985],[35.36124,139.60977],[35.36127,139.60963],[35.36133,139.60948],[35.36145,139.60949],[35.36153,139.60941],[35.36135,139.60899],[35.36149,139.60893],[35.36153,139.60883],[35.36149,139.60869],[35.36145,139.60845],[35.36141,139.60833],[35.36137,139.60821],[35.36132,139.60814],[35.3612,139.60793],[35.36131,139.60757],[35.36091,139.60741],[35.36075,139.60728],[35.36056,139.60693],[35.36039,139.60699],[35.36027,139.60704],[35.36019,139.60715],[35.36013,139.60736],[35.36009,139.60744],[35.36003,139.60746],[35.35996,139.60753],[35.35986,139.60764],[35.3598,139.60767],[35.35974,139.60757],[35.35964,139.60749],[35.35947,139.60726],[35.35941,139.60703],[35.35949,139.60697],[35.35951,139.6069],[35.35939,139.60683],[35.3593,139.60676],[35.35927,139.60669],[35.3591,139.6066],[35.35897,139.60647],[35.35884,139.60635],[35.3588,139.60628],[35.35868,139.60605],[35.35861,139.60591],[35.35844,139.60572],[35.35833,139.60562],[35.35829,139.60559],[35.35817,139.60552],[35.35807,139.60542],[35.35784,139.60531],[35.35779,139.60521],[35.35775,139.60507],[35.35769,139.60502],[35.35758,139.60501],[35.35752,139.60501],[35.35745,139.60499],[35.35741,139.60488],[35.35736,139.60461],[35.3573,139.6044],[35.35729,139.60426],[35.35728,139.60407],[35.35731,139.60375],[35.35733,139.6036],[35.35733,139.60352],[35.35733,139.60342],[35.35733,139.60311],[35.35732,139.60277],[35.35698,139.60269],[35.35664,139.6026],[35.35645,139.60252],[35.35629,139.60251],[35.35617,139.60245],[35.35608,139.60237],[35.35595,139.60229],[35.35582,139.60209],[35.35563,139.60184],[35.35548,139.6015],[35.35541,139.6013],[35.35541,139.60117],[35.35537,139.60107],[35.35531,139.60095],[35.35527,139.60077],[35.35527,139.60063],[35.3553,139.60028],[35.35534,139.60008],[35.35537,139.6],[35.35543,139.59984],[35.35548,139.59976],[35.35557,139.59975],[35.35571,139.59974],[35.3558,139.59969],[35.35598,139.59957],[35.3561,139.59949],[35.35617,139.59942],[35.35622,139.59919],[35.3563,139.59862],[35.35636,139.59841],[35.35639,139.59822],[35.35635,139.59795],[35.3563,139.59771],[35.35625,139.59755],[35.35619,139.59746],[35.35612,139.59737],[35.35602,139.59728],[35.35597,139.5972],[35.35596,139.59708],[35.35599,139.59685],[35.35598,139.59665],[35.35597,139.59648],[35.35596,139.59626],[35.35597,139.59605],[35.35593,139.59577],[35.35588,139.59562],[35.35576,139.59542],[35.3556,139.59509],[35.3554,139.59468],[35.35536,139.59457],[35.35537,139.59447],[35.35543,139.59434],[35.35555,139.59415],[35.35553,139.59404],[35.35556,139.59386],[35.35554,139.59372],[35.35565,139.59356],[35.35567,139.59337],[35.3557,139.59323],[35.3557,139.59314],[35.35564,139.59307],[35.35556,139.59289],[35.3555,139.59267],[35.35546,139.5926],[35.35541,139.59238],[35.35548,139.59219],[35.35554,139.592],[35.35557,139.5919],[35.35566,139.59169],[35.35567,139.59167],[35.35569,139.59156],[35.35566,139.59132],[35.35563,139.59119],[35.35557,139.59114],[35.35549,139.59113],[35.35531,139.59106],[35.35514,139.59089],[35.35489,139.59066],[35.35485,139.59056],[35.35477,139.59037],[35.35474,139.59026],[35.35473,139.59013],[35.35473,139.59002],[35.3548,139.58992],[35.35488,139.58987],[35.3549,139.58979],[35.3549,139.58968],[35.35499,139.58962],[35.35521,139.5895],[35.35532,139.58946],[35.35542,139.58948],[35.35553,139.58947],[35.35565,139.58938],[35.35584,139.58925],[35.35599,139.58922],[35.35608,139.58912],[35.35625,139.58907],[35.35636,139.58907],[35.35644,139.58907],[35.35646,139.58909],[35.35657,139.58921],[35.35671,139.58928],[35.35711,139.58954],[35.35725,139.58968],[35.35731,139.58981],[35.35733,139.58996],[35.35734,139.59006],[35.35733,139.5902],[35.35743,139.59041],[35.35745,139.59051],[35.35747,139.5906],[35.35753,139.59065],[35.35764,139.59078],[35.35779,139.59091],[35.35791,139.59099],[35.35794,139.59109],[35.35792,139.59124],[35.3579,139.59143],[35.35792,139.59159],[35.35791,139.59167],[35.35791,139.59172],[35.35788,139.59185],[35.35788,139.59189],[35.35796,139.5919],[35.35805,139.59188],[35.35815,139.59188],[35.35833,139.59187],[35.35838,139.59187],[35.35856,139.5919],[35.35875,139.59202],[35.35887,139.59206],[35.35904,139.5921],[35.35913,139.59207],[35.35924,139.59205],[35.3593,139.59205],[35.3594,139.5921],[35.35949,139.59222],[35.35967,139.59241],[35.35987,139.59255],[35.36001,139.59261],[35.36013,139.59262],[35.36023,139.5926],[35.3604,139.59264],[35.36049,139.59273],[35.36059,139.59274],[35.36069,139.59272],[35.361,139.59259],[35.36117,139.59257],[35.36126,139.59256],[35.36135,139.59252],[35.36152,139.59261],[35.3617,139.59269],[35.36189,139.59261],[35.36196,139.59249],[35.36203,139.59237],[35.36221,139.5923],[35.36241,139.59213],[35.36264,139.59184],[35.36275,139.59167],[35.36285,139.59152],[35.36292,139.59136],[35.36307,139.59136],[35.3634,139.59144],[35.3637,139.59152],[35.36397,139.59154],[35.36416,139.59153],[35.3643,139.59149],[35.3644,139.59167],[35.36441,139.59167],[35.36444,139.59183],[35.36443,139.59194],[35.36444,139.59197],[35.36448,139.59221],[35.36454,139.59275],[35.36462,139.59308],[35.36468,139.59323],[35.3648,139.59343],[35.3649,139.59356],[35.36501,139.59369],[35.36529,139.59392],[35.36538,139.59399],[35.36565,139.59418],[35.36572,139.59425],[35.36581,139.59435],[35.36589,139.59443],[35.36605,139.59461],[35.36621,139.59473],[35.36622,139.59474],[35.36628,139.59478],[35.36637,139.59492],[35.36641,139.59501],[35.36647,139.59516],[35.36651,139.59524],[35.36662,139.59543],[35.36667,139.59547],[35.36703,139.59581],[35.36715,139.59593],[35.36727,139.59617],[35.36739,139.59645],[35.36747,139.5966],[35.36758,139.59667],[35.36778,139.59668],[35.36795,139.59665],[35.368,139.59639],[35.36809,139.59635],[35.36817,139.59624],[35.36831,139.59611],[35.36861,139.596],[35.3688,139.59588],[35.36889,139.59576],[35.36894,139.59564],[35.36901,139.59548],[35.36904,139.59536],[35.36913,139.59528],[35.36935,139.59522],[35.3695,139.59509],[35.36972,139.5949],[35.37002,139.59478],[35.37022,139.59468],[35.37055,139.59441],[35.37079,139.59423],[35.37086,139.59418],[35.37114,139.59401],[35.37124,139.59402],[35.37139,139.594],[35.37151,139.59396],[35.37168,139.59387],[35.37201,139.59375],[35.37229,139.59368],[35.3725,139.59355],[35.37274,139.5933],[35.37292,139.59303],[35.37306,139.59284],[35.37345,139.59242],[35.37352,139.59208],[35.3736,139.59172],[35.37358,139.59167],[35.37346,139.59134],[35.37354,139.59109],[35.37364,139.59081],[35.37378,139.59075],[35.37396,139.59067],[35.37438,139.59048],[35.37498,139.59022],[35.375,139.59021],[35.37521,139.5901],[35.37538,139.59001],[35.37609,139.58963],[35.37639,139.58947],[35.37663,139.58935],[35.37679,139.58925],[35.37703,139.5891],[35.37726,139.58897],[35.37754,139.58886],[35.37781,139.58882],[35.37784,139.589],[35.37789,139.58942],[35.37791,139.58973],[35.378,139.58991],[35.37817,139.58998],[35.37838,139.59],[35.37849,139.59007],[35.37847,139.59012],[35.37833,139.59035],[35.37829,139.59057],[35.37822,139.59074],[35.37826,139.59085],[35.37835,139.59107],[35.37851,139.59135],[35.37858,139.59148],[35.37869,139.59161],[35.3786,139.59167],[35.37848,139.59174],[35.37835,139.59179],[35.37824,139.59183],[35.37829,139.59198],[35.37851,139.59259],[35.37871,139.5925],[35.37909,139.5923],[35.37922,139.59223],[35.37939,139.59215],[35.37953,139.59211],[35.37975,139.59212],[35.37992,139.59215],[35.38004,139.59222],[35.38021,139.5924],[35.38028,139.5925],[35.38041,139.5924],[35.38091,139.59201],[35.38099,139.59197],[35.38148,139.59185],[35.38165,139.59167],[35.38166,139.59167],[35.38181,139.59138],[35.38188,139.59123],[35.38196,139.59105],[35.38198,139.59068],[35.38195,139.59055],[35.38189,139.59039],[35.38185,139.59028],[35.38183,139.59017],[35.38179,139.59006],[35.38181,139.58995],[35.38194,139.5898],[35.38203,139.58967],[35.38216,139.58944],[35.38223,139.58937],[35.3825,139.58925],[35.38271,139.58915],[35.38294,139.58905],[35.38308,139.589],[35.38332,139.5889],[35.38333,139.58889],[35.38343,139.58881],[35.3835,139.58877],[35.38355,139.58878],[35.38366,139.58885],[35.38392,139.58901],[35.38402,139.58904],[35.38421,139.58891],[35.3845,139.58876],[35.38465,139.58867],[35.38473,139.58855],[35.38478,139.58839],[35.38482,139.58829],[35.38493,139.58822],[35.38502,139.58817],[35.38517,139.58801],[35.38527,139.58795],[35.38539,139.58798],[35.38552,139.58799],[35.38561,139.58796],[35.38577,139.58809],[35.38591,139.58822],[35.38604,139.58827],[35.38641,139.58833],[35.38661,139.58836],[35.38693,139.58847],[35.38685,139.58865],[35.38676,139.58887],[35.3866,139.58935],[35.38653,139.58954],[35.38648,139.58972],[35.3863,139.59029],[35.38628,139.59045],[35.3862,139.59061],[35.38606,139.59098],[35.38589,139.59119],[35.38601,139.59132],[35.38608,139.59143],[35.38611,139.59162],[35.38611,139.59167],[35.3861,139.5918],[35.38609,139.59196],[35.38605,139.59204],[35.38586,139.5921],[35.38575,139.59212],[35.38563,139.59214],[35.38539,139.59225],[35.38514,139.5924],[35.38522,139.59263],[35.38534,139.59284],[35.38563,139.59306],[35.38575,139.59317],[35.38586,139.59326],[35.38617,139.59321],[35.38632,139.59319],[35.3864,139.59328],[35.38646,139.59333],[35.38638,139.59354],[35.38629,139.59371],[35.38624,139.59383],[35.3864,139.59395],[35.38651,139.59401],[35.38652,139.5941],[35.38651,139.5942],[35.38637,139.59444],[35.38669,139.59469],[35.38689,139.59485],[35.387,139.59495],[35.38701,139.59501],[35.3869,139.59531],[35.38689,139.59544],[35.38694,139.59558],[35.38706,139.59561],[35.38714,139.5957],[35.38712,139.59578],[35.38701,139.59603],[35.38708,139.59624],[35.38723,139.5964],[35.38727,139.5966],[35.3873,139.59674],[35.38766,139.59676],[35.38768,139.59689],[35.38762,139.59704],[35.38758,139.59725],[35.3876,139.59734],[35.38779,139.59743],[35.38797,139.59724],[35.38814,139.59733],[35.38818,139.59765],[35.38827,139.59774],[35.38811,139.59873],[35.38811,139.59889],[35.38814,139.59904],[35.38816,139.59942],[35.38822,139.59961],[35.3882,139.59987],[35.38817,139.6],[35.38816,139.60004],[35.38818,139.60016],[35.38821,139.60035],[35.3882,139.60054],[35.38804,139.60061],[35.38798,139.60073],[35.388,139.60112],[35.38799,139.6013],[35.38791,139.60145],[35.38766,139.60143],[35.38758,139.60143],[35.38751,139.60142],[35.38743,139.60142],[35.38696,139.60142],[35.38667,139.60146],[35.38652,139.60149],[35.38639,139.60152],[35.3862,139.60165],[35.38636,139.60194],[35.3865,139.60212],[35.38666,139.60227],[35.38666,139.60239],[35.38664,139.60252],[35.38661,139.60266],[35.38658,139.60276],[35.38647,139.60282],[35.38637,139.60297],[35.3862,139.603],[35.38615,139.60311],[35.38631,139.60322],[35.38641,139.60339],[35.38659,139.60349],[35.38676,139.60367],[35.38683,139.60376],[35.38639,139.60387],[35.38612,139.60394],[35.38608,139.60411],[35.38623,139.60424],[35.3863,139.60427],[35.38634,139.60447],[35.38621,139.60451],[35.38628,139.605],[35.38599,139.60509],[35.38601,139.60527],[35.3861,139.60529],[35.38626,139.60545],[35.38635,139.60558],[35.38646,139.60599],[35.38649,139.60609],[35.38651,139.60624],[35.38657,139.60636],[35.38665,139.60643],[35.38674,139.60647],[35.38693,139.60646],[35.38715,139.60646],[35.38719,139.60632],[35.38728,139.6063],[35.38744,139.60626],[35.38743,139.60616],[35.3876,139.60614],[35.38763,139.60628],[35.38782,139.60613],[35.38799,139.60599],[35.38821,139.60585],[35.38828,139.60572],[35.38841,139.60568],[35.38844,139.60544],[35.38867,139.60537],[35.38864,139.60525],[35.38895,139.60512],[35.38913,139.60495],[35.3893,139.6048],[35.38938,139.60472],[35.38951,139.60462],[35.38969,139.60457],[35.38985,139.60454],[35.39,139.60446],[35.39011,139.60438],[35.39014,139.60435],[35.39032,139.60422],[35.39039,139.60414],[35.39052,139.60392],[35.39057,139.60377],[35.39062,139.60363],[35.39069,139.60356],[35.39105,139.60344],[35.3913,139.60338],[35.39144,139.60337],[35.39158,139.60371],[35.39167,139.60369],[35.39179,139.60366],[35.39191,139.60363],[35.3921,139.60391],[35.39232,139.60375],[35.39254,139.60369],[35.39266,139.60359],[35.39284,139.60342],[35.39296,139.60333],[35.39292,139.60311],[35.39322,139.60271],[35.39343,139.60289],[35.3935,139.60309],[35.39351,139.60315],[35.39362,139.60338],[35.39366,139.60366],[35.39375,139.6039],[35.39408,139.60399],[35.39417,139.60403],[35.39438,139.60411],[35.39455,139.6042],[35.39469,139.60424],[35.39483,139.60431],[35.3949,139.60435],[35.39501,139.60435],[35.39507,139.60434],[35.39515,139.60427],[35.39519,139.60421],[35.39521,139.60414],[35.39521,139.60403],[35.39518,139.60387],[35.39504,139.60363],[35.39507,139.60359],[35.39511,139.60356],[35.39519,139.60356],[35.39524,139.60358],[35.3953,139.60357],[35.39536,139.60347],[35.39531,139.60321],[35.39538,139.60307],[35.39545,139.60322],[35.39549,139.60328],[35.39554,139.60335],[35.39561,139.60341],[35.39567,139.60343],[35.39594,139.60352],[35.39593,139.60311],[35.39594,139.60297],[35.39589,139.60284],[35.39572,139.60265],[35.39563,139.60254],[35.39584,139.60226],[35.39597,139.60226],[35.39607,139.60227],[35.39614,139.6025],[35.39627,139.60282],[35.39646,139.60265],[35.39655,139.60258],[35.397,139.60225],[35.39712,139.60216],[35.39724,139.60207],[35.39752,139.60187],[35.39768,139.60173],[35.39792,139.6015],[35.3979,139.60107],[35.39782,139.60089],[35.39763,139.60071],[35.39733,139.60051],[35.39715,139.6003],[35.3971,139.60016],[35.39711,139.60007],[35.39722,139.60006],[35.39734,139.60002],[35.39741,139.6],[35.39766,139.59993],[35.39778,139.5999],[35.39811,139.59983],[35.39821,139.59976],[35.3986,139.59957],[35.3989,139.59935],[35.39893,139.59915],[35.39881,139.59903],[35.39885,139.59889],[35.39892,139.59881],[35.39903,139.59877],[35.39935,139.59859],[35.39959,139.59851],[35.39973,139.59837],[35.39988,139.59835],[35.3999,139.59797],[35.4,139.59771],[35.40003,139.59765],[35.40018,139.59759],[35.40039,139.59769],[35.40064,139.59763],[35.40087,139.59761],[35.40105,139.59761],[35.40127,139.59761],[35.40129,139.59744],[35.40145,139.59736],[35.40155,139.59742],[35.40162,139.59764],[35.40164,139.59785],[35.40179,139.59791],[35.40183,139.59798],[35.40176,139.59821],[35.40187,139.59836],[35.40201,139.5986],[35.40207,139.59881],[35.40211,139.59898],[35.40214,139.59915],[35.40225,139.59925],[35.40238,139.59932],[35.40239,139.59946],[35.40236,139.59967],[35.40234,139.5999],[35.40242,139.6],[35.40245,139.60004],[35.4026,139.60006],[35.40264,139.60048],[35.40262,139.60065],[35.40253,139.60079],[35.40255,139.60085],[35.40247,139.60103],[35.40247,139.60146],[35.40261,139.60161],[35.40264,139.60166],[35.40263,139.60215],[35.40263,139.60229],[35.40278,139.60245],[35.40288,139.60256],[35.40298,139.60264],[35.40314,139.60256],[35.40325,139.60256],[35.40345,139.60263],[35.40356,139.60272],[35.4037,139.60289],[35.40382,139.60301],[35.40397,139.60306],[35.40409,139.60314],[35.40416,139.60322],[35.40431,139.60341],[35.40416,139.60346],[35.40407,139.60361],[35.40398,139.60378],[35.40388,139.60434],[35.4035,139.60423],[35.40342,139.6045],[35.40332,139.60484],[35.40324,139.60495],[35.40343,139.60514],[35.40353,139.60528],[35.40366,139.6055],[35.40369,139.60558],[35.4037,139.60566],[35.4037,139.6058],[35.40369,139.60595],[35.40347,139.60597],[35.4034,139.60605],[35.40328,139.60619],[35.40315,139.60638],[35.40303,139.60662],[35.40291,139.60686],[35.40275,139.60717],[35.40261,139.6073],[35.4025,139.60743],[35.40244,139.60759],[35.40247,139.60774],[35.40251,139.60782],[35.40259,139.60796],[35.40267,139.60803],[35.40275,139.60804],[35.40292,139.60793],[35.40299,139.60795],[35.40298,139.60807],[35.40286,139.60821],[35.40287,139.60828],[35.40289,139.60833],[35.40292,139.60842],[35.40306,139.60851],[35.40311,139.60855],[35.40325,139.60864],[35.40337,139.60859],[35.40345,139.60866],[35.40345,139.60879],[35.40347,139.60893],[35.40356,139.60902],[35.40367,139.60902],[35.40383,139.60894],[35.40394,139.60889],[35.40406,139.60883],[35.40433,139.60882],[35.40447,139.60877],[35.40462,139.60865],[35.40471,139.60866],[35.40477,139.60875],[35.40483,139.6089],[35.4049,139.60906],[35.40501,139.60911],[35.40517,139.60909],[35.40539,139.60894],[35.40548,139.60895],[35.40584,139.60896],[35.406,139.60893],[35.40603,139.60891],[35.40614,139.60879],[35.40618,139.60861],[35.40621,139.60838],[35.40621,139.60833],[35.40622,139.6082],[35.40621,139.60808],[35.40619,139.60786],[35.40619,139.60772],[35.40623,139.60766],[35.40631,139.60757],[35.40639,139.60747],[35.40645,139.60735],[35.4065,139.60735],[35.40664,139.60734],[35.4067,139.60742],[35.40694,139.60749],[35.40708,139.60729],[35.4072,139.60714],[35.40737,139.60694],[35.40745,139.60685],[35.40757,139.60678],[35.40784,139.60665],[35.408,139.60655],[35.40822,139.60646],[35.40833,139.6064],[35.40842,139.60636],[35.40848,139.60636],[35.40854,139.6065],[35.40889,139.60667],[35.40924,139.60676],[35.40959,139.60682],[35.40984,139.60688],[35.40994,139.60611],[35.40996,139.60599],[35.41018,139.60616],[35.41039,139.6064],[35.41087,139.60633],[35.41101,139.60621],[35.41135,139.60607],[35.41154,139.60605],[35.41176,139.60598],[35.41204,139.60584]],[[35.39381,139.63358],[35.39387,139.63355],[35.39391,139.63363],[35.39385,139.63367],[35.39381,139.63358]],[[35.40204,139.64158],[35.40205,139.64167],[35.40232,139.6431],[35.40236,139.64329],[35.40206,139.64337],[35.40203,139.64338],[35.40205,139.64349],[35.40215,139.64362],[35.40215,139.64363],[35.40215,139.64364],[35.40214,139.64364],[35.40203,139.6435],[35.40202,139.64339],[35.40183,139.64344],[35.40151,139.64172],[35.4017,139.64167],[35.40171,139.64167],[35.40204,139.64158]]]];
-function addWardLayer(m){
-  if(!m.getPane("ward")){ m.createPane("ward"); m.getPane("ward").style.zIndex=350; m.getPane("ward").style.pointerEvents="none"; }
-  const opt={pane:"ward", interactive:false};
-  if(WARD_MASK>0){
-    const world=[[85,-180],[85,180],[-85,180],[-85,-180]];
-    L.polygon([world, ...ISOGO.map(p=>p[0])], {...opt, stroke:false, fillColor:"#1A2333", fillOpacity:WARD_MASK}).addTo(m);
-  }
-  L.polygon(ISOGO, {...opt, fill:false, color:"#fff", weight:WARD_WEIGHT+5, opacity:.9, lineJoin:"round"}).addTo(m);   // 白いふち
-  L.polygon(ISOGO, {...opt, fill:false, color:WARD_COLOR, weight:WARD_WEIGHT, opacity:.95, dashArray:null, lineJoin:"round"}).addTo(m);
-}
-
-/* ---------- 全画面ボタン（地図だけを画面いっぱいに広げる。もう一度押す・戻る操作・Escで元に戻す） ---------- */
-const FS_ON ='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-const FS_OFF='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
-const fsMaps=[];
-function addFullscreenControl(m){
-  const el=m.getContainer();
-  let btn=null;
-  const Ctl=L.Control.extend({ options:{position:"topright"}, onAdd(){
-    btn=L.DomUtil.create("button","loc-btn");
-    btn.type="button";
-    L.DomEvent.disableClickPropagation(btn);
-    L.DomEvent.on(btn,"click",e=>{ L.DomEvent.preventDefault(e); set(!el.classList.contains("map-full")); });
-    return btn;
-  }});
-  new Ctl().addTo(m);
-  function set(on, fromHistory){
-    const was=el.classList.contains("map-full");
-    if(on===was){ paint(); return; }
-    el.classList.toggle("map-full", on);
-    document.body.classList.toggle("no-scroll", !!document.querySelector(".map-full"));
-    paint();
-    /* スマホの「戻る」で全画面を閉じられるよう履歴を1つ積む */
-    if(on){ try{ history.pushState({mapFull:1}, ""); }catch(e){} }
-    else if(!fromHistory && history.state && history.state.mapFull){ try{ history.back(); }catch(e){} }
-    setTimeout(()=>{ m.invalidateSize(); if(m===recMap && recFollow && lastFix) m.panTo([lastFix.lat,lastFix.lng]); }, 80);
-  }
-  function paint(){
-    const on=el.classList.contains("map-full");
-    btn.innerHTML = on ? FS_OFF : FS_ON;
-    btn.title = on ? "全画面を閉じる" : "地図を全画面で表示";
-    btn.setAttribute("aria-label", btn.title);
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
-  }
-  paint();
-  fsMaps.push(set);
-}
-function exitMapFull(fromHistory){ fsMaps.forEach(f=>f(false, fromHistory)); }
-window.addEventListener("popstate", ()=>{ if(document.querySelector(".map-full")) exitMapFull(true); });
-document.addEventListener("keydown", e=>{ if(e.key==="Escape" && document.querySelector(".map-full")) exitMapFull(); });
-
 function ptsOf(id){ return histPts.filter(p=>p.log_id===id); }
-function routeTitle(id){ const r=routes.find(x=>x.id===id); return r ? r.title : "目的別Map"; }
 
 function renderHist(){
   const n=histLogs.length, total=histLogs.reduce((a,l)=>a+(l.total_count||0),0);
@@ -1269,7 +1056,7 @@ function renderHist(){
         ${live?'<span class="badge">記録中</span>':`<span class="n">${(l.total_count||0).toLocaleString()}枚</span>`}
       </div>
       <div class="t3">
-        <div class="t2">${esc(l.staff||"担当者未入力")}${l.minutes?`／${l.minutes}分`:""}${l.distance_m?`／約${fmtKm(l.distance_m)}`:""}${l.purpose_map_id?`／🏢 ${esc(routeTitle(l.purpose_map_id))} ${l.route_done||0}件`:""}<br>
+        <div class="t2">${esc(l.staff||"担当者未入力")}${l.minutes?`／${l.minutes}分`:""}${l.distance_m?`／約${fmtKm(l.distance_m)}`:""}<br>
           ${esc(towns.slice(0,6).join("、"))}${towns.length>6?` ほか${towns.length-6}町`:""}</div>
         <button class="btn sub dbtn" onclick="event.stopPropagation(); openLog(${l.id})">詳細</button>
       </div>
@@ -1281,7 +1068,6 @@ function drawHist(){
   if(!histMap) return;
   histLayer.clearLayers();
   const all=[];
-  histTracks=[];
   histLogs.forEach(l=>{
     const pts=ptsOf(l.id); if(!pts.length) return;
     const ll=pts.map(p=>[p.lat,p.lng]); all.push(...ll);
@@ -1290,7 +1076,6 @@ function drawHist(){
     line.on("click",()=>selectLog(l.id));
     line.bindTooltip(`${fmtD(l.started_at)} ${esc(l.pamphlet_name||"")}`,{sticky:true});
     histLayer.addLayer(line);
-    if(!selLog || sel) histTracks.push({ll, col});      // 選択中は選んだ記録だけに矢印
     if(sel) pts.forEach(p=>histLayer.addLayer(
       L.circleMarker([p.lat,p.lng],{radius:4,color:"#fff",weight:1.5,fillColor:col,fillOpacity:1})
         .bindPopup(`${fmtT(p.ts)}<br>${esc(p.address||p.town||"")}`)));
@@ -1301,7 +1086,6 @@ function drawHist(){
   }else if(all.length){
     histMap.fitBounds(all,{padding:[30,30],maxZoom:17});
   }
-  drawArrows(histMap, histArrows, histTracks);
 }
 function selectLog(id){
   selLog = selLog===id ? null : id;            // 同じ記録をもう一度タップで選択解除
@@ -1318,7 +1102,6 @@ function openLog(id){
       <b>${fmtD(l.started_at)} ${fmtT(l.started_at)}${l.ended_at?"〜"+fmtT(l.ended_at):""}</b><br>
       ビラ：<b>${esc(l.pamphlet_name||"")}</b>　枚数：<b>${(l.total_count||0).toLocaleString()}枚</b><br>
       担当：${esc(l.staff||"未入力")}${l.minutes?`／${l.minutes}分`:""}${l.distance_m?`／約${fmtKm(l.distance_m)}`:""}／${pts.length}地点
-      ${l.purpose_map_id?`<br>配布ルート：<b>${esc(routeTitle(l.purpose_map_id))}</b>　建物 ${l.route_done||0}件配布`:""}
       ${l.memo?`<br>メモ：${esc(l.memo)}`:""}
       ${l.status==="recording"?`<br><span style="color:var(--red);font-weight:700;">この記録は終了処理がされていません（記録中または途中で閉じられた可能性があります）</span>`:""}
     </div>
@@ -1383,12 +1166,11 @@ function downloadCsv(name, head, body){
 }
 function csvLogs(){
   if(!histLogs.length){ toast("出力する記録がありません", true); return; }
-  downloadCsv("flyer", ["日付","曜日","開始","終了","時間(分)","担当者","ビラ","枚数","距離(m)","通った町","配布ルート","建物件数","メモ"],
+  downloadCsv("flyer", ["日付","曜日","開始","終了","時間(分)","担当者","ビラ","枚数","距離(m)","通った町","メモ"],
     [...histLogs].reverse().map(l=>{ const d=new Date(l.started_at);
       return [`${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`, WD[d.getDay()], fmtT(l.started_at),
         l.ended_at?fmtT(l.ended_at):"", l.minutes??"", l.staff||"", l.pamphlet_name||"", l.total_count||0,
-        l.distance_m??"", ((l.towns&&l.towns.length)?l.towns:uniqTowns(ptsOf(l.id))).join("、"),
-        l.purpose_map_id?routeTitle(l.purpose_map_id):"", l.purpose_map_id?(l.route_done||0):"", l.memo||""]; }));
+        l.distance_m??"", ((l.towns&&l.towns.length)?l.towns:uniqTowns(ptsOf(l.id))).join("、"), l.memo||""]; }));
 }
 function csvTowns(){
   const rows=townStats();
@@ -1426,8 +1208,6 @@ async function boot(){
   $("staff").value = localStorage.getItem("flyer_staff")||"";
   startWatch();
   await loadPams();
-  await loadRoutes();
-  $("selRoute").addEventListener("change", routeNoteUpdate);
   await resumeIfActive();
   flushPending();
 }

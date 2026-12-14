@@ -94,6 +94,7 @@
   .tag{display:inline-block; font-size:11px; border-radius:6px; padding:1px 7px; margin-left:6px;
        background:#E3EAF6; color:var(--navy); font-weight:700; vertical-align:2px;}
   .tag.off{background:#eee; color:#777;}
+  .tag.g{background:#E8F0FE; color:#1A4FA3; border:1px solid #B9CDF2;}
   .pm .s{font-size:13px; color:var(--sub); margin-top:4px; line-height:1.6;}
   .stock{font-size:13px; margin-top:6px;} .stock b{color:var(--navy);} .stock .low{color:var(--red);}
   .chk{display:flex; align-items:center; gap:8px; margin-top:12px; font-size:14px;}
@@ -1156,7 +1157,9 @@ function renderDay(){
   ps.forEach(p=>{
     const vols=calVols[p.id]||[];
     const isSkip=p.status==="skip";
-    const stLabel = p.status==="done" ? '<span class="tag">実施済</span>' : isSkip ? `<span class="tag off">実施なし${p.skip_reason?"・"+esc(p.skip_reason):""}</span>` : `<span class="tag">${esc(slotName(p))}の予定</span>`;
+    const isG=!!p.gcal_id;                                            // Googleカレンダーから同期した予定
+    const stLabel = (p.status==="done" ? '<span class="tag">実施済</span>' : isSkip ? `<span class="tag off">実施なし${p.skip_reason?"・"+esc(p.skip_reason):""}</span>` : `<span class="tag">${esc(slotName(p))}の予定</span>`)
+      + (isG ? '<span class="tag g" title="Googleカレンダー「佐野英志事務所」から自動で取り込んだ予定です">Googleカレンダー</span>' : "");
     h+=`<div class="pl ${isSkip?"skip":"plan "+slotOf(p)}">
       <div class="t">${isSkip?"":`${esc(hm(p.start_time))}〜${esc(hm(p.end_time))} `}${stLabel}</div>
       ${isSkip?"":`<div class="pn">${esc(p.place)}</div>`}
@@ -1165,8 +1168,10 @@ function renderDay(){
       <div class="acts">
         ${p.status==="planned"?`<button class="btn sm green" onclick="startFromPlan(${p.id})">この予定で記録</button>
         <button class="btn sm sub" onclick="skipFromPlan(${p.id})">実施しない</button>`:""}
-        <button class="btn sm sub" onclick="editPlan(${p.id})">編集</button>
-        <button class="btn sm red" onclick="delPlan(${p.id})">削除</button>
+        ${isG && p.status==="planned"
+          ? `<span class="t" style="display:inline-block;margin-top:4px;">日時・場所の変更や削除は Googleカレンダー側で行ってください（15分以内に反映）</span>`
+          : `<button class="btn sm sub" onclick="editPlan(${p.id})">編集</button>
+        <button class="btn sm red" onclick="delPlan(${p.id})">削除</button>`}
       </div></div>`;
   });
   rs.forEach(r=>{ h+=recCard(r,true); });
@@ -1669,6 +1674,15 @@ function openPdf(id){
 loadDraft();
 renderForm();
 loadPams();
+/* トップ画面などから「enzetsu.html?tab=cal&date=2026-12-15」で開くと、その日の予定を表示する */
+(function(){
+  try{
+    const q=new URLSearchParams(location.search);
+    const tab=q.get("tab"), date=q.get("date");
+    if(date && /^\d{4}-\d{2}-\d{2}$/.test(date)){ const d=dayStart(date); calCur=d; calY=d.getFullYear(); calM=d.getMonth(); calSel=date; calDirty=true; }
+    if(tab==="cal" || date) showTab("cal");
+  }catch(e){}
+})();
 </script>
 </body>
 </html>

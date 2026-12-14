@@ -103,14 +103,8 @@
     font-size:12.5px; color:#4A4A4A; text-align:center; line-height:1.8; padding:0 20px;}
   #dark .dhint b{color:#8A8A8A;}
   #dark .dhint.ask{color:#B0B0B0;}
-  .warn{font-size:12px; color:var(--red); margin:0 2px 6px; display:none; line-height:1.6;}
+  .warn{font-size:12px; color:var(--red); margin:0 2px 6px; display:none;}
   .warn.show{display:block;}
-  .gps-line.awake{margin-top:0;}
-  .howto{margin-top:12px; font-size:12.5px; color:var(--sub); line-height:1.8;}
-  .howto summary{cursor:pointer; color:var(--navy2); font-weight:700;}
-  .howto div{margin-top:6px; background:#F7F9FD; border-radius:8px; padding:10px 12px;}
-  .howto b{color:var(--text);}
-  #dark .dawake{font-size:12px; color:#B0463F; text-align:center; min-height:1.2em; padding:0 10px;}
 
   /* ===== 配布ルート（目的別Map） ===== */
   .route{background:#FFF8E6; border:1px solid #F0D9A0; border-radius:12px; padding:9px 12px; margin-bottom:8px;}
@@ -227,8 +221,12 @@
   .map-full .leaflet-left{left:env(safe-area-inset-left);}
   .map-full .leaflet-right{right:env(safe-area-inset-right);}
   body.no-scroll{overflow:hidden;}
-  .trk-arrow{pointer-events:none;}
-  .trk-arrow svg{display:block; overflow:visible;}
+
+  /* ===== 現在地と向き（Googleマップ風の扇形ビーム） ===== */
+  .me-wrap{position:relative; width:96px; height:96px; pointer-events:none;}
+  .me-wrap .beam{position:absolute; inset:0; display:none;}
+  .me-wrap.has-dir .beam{display:block;}
+  .me-wrap > .me, .me-wrap > .loc-dot{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);}
 </style>
 </head>
 <body>
@@ -260,17 +258,9 @@
       <div class="note" id="routeNote" style="margin-top:4px;"></div>
       <div class="gps-line"><span class="gps-dot" id="gpsDot"></span><span id="gpsText">位置情報を確認中…</span></div>
       <button class="btn go" id="btnStart" onclick="startRec()">配布を開始</button>
-      <details class="howto">
-        <summary>画面が勝手に消えて記録が飛ぶときは（端末の設定）</summary>
-        <div>
-          <b>iPhone</b>：「設定 → バッテリー → 低電力モード」を<b>オフ</b>にしてください（低電力モード中は30秒で必ず画面が消え、アプリ側では防げません）。さらに「設定 → 画面表示と明るさ → 自動ロック」を配布の間だけ<b>「なし」</b>にすると確実です。<br>
-          <b>Android</b>：「設定 → バッテリー → バッテリーセーバー」を<b>オフ</b>にし、「設定 → ディスプレイ → 画面消灯（スリープ）」を<b>最長（30分など）</b>にしてください。<br>
-          記録中の画面に「画面の消灯防止：有効」と出ていれば大丈夫です。「できていません」と赤字で出るときは上の設定をご確認ください。
-        </div>
-      </details>
       <p class="note">
         開始すると約1分ごとに現在地を記録し、町名・番地に変換して地図に道のりを描きます。<br>
-        記録中は<b>この画面を開いたまま</b>にしてください（画面は自動で消えないようにします）。他のアプリに切り替えたり画面を消したりすると、その間は記録が止まります。万一止まった場合は、画面に戻った時点ですぐ1点記録し、止まっていた時間を画面と記録のメモに残します。<br>
+        記録中は<b>この画面を開いたまま</b>にしてください（画面は自動で消えないようにします）。他のアプリに切り替えたり画面を消したりすると、その間は記録が止まります。<br>
         電池を節約するには、記録中に<b>「省電力」</b>を押してください（画面が真っ黒になり、記録だけ続きます。しばらく触らないと自動で省電力になります）。<br>
         ビラの種類は、街頭演説の「配布物」タブで登録・印刷できます（<a href="enzetsu.html">街頭演説を開く</a>）。
       </p>
@@ -288,8 +278,6 @@
       <div class="town" id="hereTown">現在地を取得しています…</div>
       <div class="addr" id="hereAddr"></div>
     </div>
-    <div class="gps-line awake"><span class="gps-dot" id="awakeDot"></span><span id="awakeText">画面の消灯防止：開始すると有効になります</span></div>
-    <div class="warn" id="awakeFix">画面の自動消灯を防げていません。iPhoneは「低電力モード」をオフに、Androidは「バッテリーセーバー」をオフにしてから、画面を一度タップしてください。（画面が消えるとその間の記録が止まります）</div>
     <div class="warn" id="recWarn"></div>
     <div class="route" id="routePanel" style="display:none;">
       <div class="rt-head"><span class="rt-title" id="rtTitle"></span><span class="rt-prog" id="rtProg"></span></div>
@@ -316,7 +304,6 @@
     <div class="dtown" id="darkTown">—</div>
     <div class="dstat" id="darkStat">—</div>
     <div class="dwarn" id="darkWarn"></div>
-    <div class="dawake" id="darkAwake"></div>
     <div class="dhint" id="darkHint">記録は続いています<br>画面に戻るには <b>2回タップ</b></div>
   </div>
 
@@ -650,7 +637,7 @@ function startWatch(){
   if(!navigator.geolocation){ $("gpsText").textContent="この端末は位置情報に非対応です"; return; }
   watchId = navigator.geolocation.watchPosition(
     p=>{
-      lastFix={lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, t:Date.now()};
+      lastFix={lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, heading:gpsHeading(p), t:Date.now()};
       $("gpsDot").classList.add("ok");
       $("gpsText").textContent=`位置情報 取得済（精度 約${Math.round(p.coords.accuracy)}m）`;
       if(active){ updateMe(); checkArrive(); }
@@ -666,6 +653,57 @@ function startWatch(){
 function stopWatch(){
   if(watchId!=null){ try{ navigator.geolocation.clearWatch(watchId); }catch(e){} }
   watchId=null;
+}
+
+/* ---------- 向き（方位）：スマホのコンパスで「今どちらを向いているか」を出す ----------
+   - iPhone は最初に「動作と方向」へのアクセス許可が要る（ボタンを押したときに確認が出る）
+   - コンパスが使えない端末では、歩いているときのGPSの進行方向で代用する */
+let compassDeg=null, compassAt=0, compassOn=false, compassAsked=false, headingRaf=0;
+const headingSubs=new Set();
+function gpsHeading(p){
+  const h=p.coords.heading, sp=p.coords.speed;
+  return (h!=null && !isNaN(h) && sp!=null && sp>0.5) ? h : null;   // 止まっているときのGPS方位は当てにならない
+}
+async function startCompass(){
+  if(compassOn) return;
+  if(typeof DeviceOrientationEvent==="undefined") return;
+  if(typeof DeviceOrientationEvent.requestPermission==="function"){   // iPhone / iPad
+    if(compassAsked) return;
+    compassAsked=true;
+    try{ if(await DeviceOrientationEvent.requestPermission()!=="granted") return; }catch(e){ compassAsked=false; return; }
+  }
+  if("ondeviceorientationabsolute" in window) window.addEventListener("deviceorientationabsolute", onOrient, true);
+  else window.addEventListener("deviceorientation", onOrient, true);
+  compassOn=true;
+}
+function onOrient(e){
+  let h=null;
+  if(typeof e.webkitCompassHeading==="number" && !isNaN(e.webkitCompassHeading)) h=e.webkitCompassHeading;   // iPhone（北=0・時計回り）
+  else if(e.absolute && typeof e.alpha==="number") h=360-e.alpha;                                              // Android
+  if(h==null) return;
+  const so=(screen.orientation && screen.orientation.angle) || window.orientation || 0;   // 横向きで持ったときの補正
+  compassDeg=((h+so)%360+360)%360; compassAt=Date.now();
+  if(!headingRaf) headingRaf=requestAnimationFrame(()=>{ headingRaf=0; headingSubs.forEach(f=>f()); });
+}
+function currentHeading(fix){
+  if(compassDeg!=null && Date.now()-compassAt<3000) return compassDeg;
+  if(fix && fix.heading!=null && Date.now()-fix.t<20000) return fix.heading;
+  return null;
+}
+let meSeq=0;
+function meIcon(dotClass){
+  const id="beamg"+(++meSeq);
+  return L.divIcon({className:"", iconSize:[96,96], iconAnchor:[48,48], html:
+    `<div class="me-wrap"><svg class="beam" width="96" height="96" viewBox="0 0 72 72" aria-hidden="true">
+      <defs><radialGradient id="${id}" cx="36" cy="36" r="34" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#1A73E8" stop-opacity=".75"/><stop offset="1" stop-color="#1A73E8" stop-opacity="0"/></radialGradient></defs>
+      <path d="M36 36 L21.6 5.2 A34 34 0 0 1 50.4 5.2 Z" fill="url(#${id})"/></svg><div class="${dotClass}"></div></div>`});
+}
+function setMeHeading(marker, deg){
+  const el=marker && marker.getElement && marker.getElement(); if(!el) return;
+  const w=el.querySelector(".me-wrap"); if(!w) return;
+  w.classList.toggle("has-dir", deg!=null);
+  if(deg!=null) w.querySelector(".beam").style.transform=`rotate(${deg.toFixed(1)}deg)`;
 }
 
 /* ---------- 省電力中のGPS：常時監視をやめ、約1分に1回だけ取得する ---------- */
@@ -686,7 +724,7 @@ function ecoFix(retry){
   navigator.geolocation.getCurrentPosition(
     p=>{
       if(!dark || !active) return;
-      lastFix={lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, t:Date.now()};
+      lastFix={lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, heading:gpsHeading(p), t:Date.now()};
       ecoFails=0;
       /* 久しぶりのGPSは最初の測位が粗いことがあるので、精度が悪ければ数秒おいてもう一度だけ試す */
       if(p.coords.accuracy > MAX_ACC_M && retry < 1){ setTimeout(()=>ecoFix(retry+1), 6000); return; }
@@ -741,7 +779,6 @@ function updateDark(){
   const nx = route ? route.items.find(x=>x.i===routeNextIdx) : null;
   $("darkStat").textContent=$("recStat").textContent + (nx ? `　｜　次：${nx.i+1} ${nx.name}` : "");
   $("darkWarn").textContent=$("recWarn").textContent;
-  $("darkAwake").textContent = awakeMode==="none" ? "⚠ 画面の消灯防止ができていません（端末の低電力モード／バッテリーセーバーを確認）" : "";
 }
 /* しばらく触らなければ自動で省電力にする */
 function resetIdle(){
@@ -751,109 +788,23 @@ function resetIdle(){
 }
 ["touchstart","pointerdown","keydown","scroll"].forEach(ev=>document.addEventListener(ev, ()=>{ if(active && !dark) resetIdle(); }, {passive:true}));
 
-/* ---------- 画面の自動消灯を防ぐ ----------
-   1) Wake Lock API（本命）。iPhoneの低電力モード・古いiOSのホーム画面アプリなどでは失敗することがある
-   2) 失敗したら、音のない極小の動画をループ再生して画面を点けたままにする（予備手段）
-   3) どちらも効かないときは画面に赤字で端末設定の案内を出す
-   さらに、万一スリープしても「止まっていた時間」を検知して、復帰後すぐ1点記録し、履歴にも残す */
-let wakeLock=null, awakeMode="none", awakeVideo=null;
-const KEEP_MP4="data:video/mp4;base64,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";
-function awakeVideoEl(){
-  if(awakeVideo) return awakeVideo;
-  const v=document.createElement("video");
-  v.setAttribute("playsinline",""); v.setAttribute("webkit-playsinline",""); v.setAttribute("loop",""); v.setAttribute("title","keep-awake");
-  v.muted=false; v.volume=0.01; v.preload="auto"; v.src=KEEP_MP4;
-  v.style.cssText="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.02;pointer-events:none;z-index:-1;";
-  document.body.appendChild(v);
-  awakeVideo=v;
-  return v;
-}
-/* 画面をたたいた瞬間（ユーザー操作の中）に予備の動画を再生開始しておく。iPhoneは操作の中でしか動画を始められないため */
-function primeVideo(){
-  if(!active || awakeMode==="lock") return;
-  try{ const v=awakeVideoEl(); const pr=v.play(); if(pr && pr.then) pr.then(()=>{ if(awakeMode!=="lock") setAwake("video"); }).catch(()=>{}); }catch(e){}
-}
-function stopVideo(){ try{ if(awakeVideo){ awakeVideo.pause(); awakeVideo.currentTime=0; } }catch(e){} }
-function setAwake(mode){
-  awakeMode=mode;
-  const txt = mode==="lock" ? "画面の消灯防止：有効" : mode==="video" ? "画面の消灯防止：有効（予備方式）" : "画面の消灯防止：できていません";
-  $("awakeText").textContent=txt;
-  $("awakeDot").classList.toggle("ok", mode!=="none");
-  $("awakeFix").classList.toggle("show", mode==="none" && !!active);
-  if(mode==="lock") stopVideo();
-  updateDark();
-}
+/* ---------- 画面の自動消灯を防ぐ ---------- */
+let wakeLock=null;
 async function keepAwake(){
-  if(!active){ return; }
-  if(document.visibilityState!=="visible") return;
-  if("wakeLock" in navigator){
-    try{
-      if(wakeLock && !wakeLock.released){ setAwake("lock"); return; }
-      wakeLock = await navigator.wakeLock.request("screen");
-      wakeLock.addEventListener("release", ()=>{           // OSに解除されたら（画面を消した・他アプリへ等）表示中なら取り直す
-        wakeLock=null;
-        setTimeout(()=>{ if(active && !wakeLock && document.visibilityState==="visible") keepAwake(); }, 300);
-      });
-      setAwake("lock");
-      return;
-    }catch(e){ wakeLock=null; }
-  }
-  /* Wake Lock が使えない／拒否された → 動画方式へ */
-  const v=awakeVideoEl();
-  if(!v.paused && !v.ended){ setAwake("video"); return; }
+  if(!active || !("wakeLock" in navigator)) return;
   try{
-    await v.play();
-    setAwake("video");
-  }catch(e){
-    setAwake("none");                                     // 操作の外からは動画を始められない：次のタップで primeVideo が拾う
-  }
+    if(wakeLock && !wakeLock.released) return;
+    wakeLock = await navigator.wakeLock.request("screen");
+  }catch(e){ /* 非対応・拒否時は無視 */ }
 }
-function releaseAwake(){
-  try{ wakeLock && wakeLock.release(); }catch(e){}
-  wakeLock=null; stopVideo();
-  awakeMode="none";
-  $("awakeFix").classList.remove("show");
-  $("awakeText").textContent="画面の消灯防止：開始すると有効になります"; $("awakeDot").classList.remove("ok");
-}
+function releaseAwake(){ try{ wakeLock && wakeLock.release(); }catch(e){} wakeLock=null; }
 document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState==="visible" && active){
     keepAwake();
-    onResume();                  // 画面に戻ったら位置を取り直してすぐ1点記録
+    recordPoint(false);          // 画面に戻ったらすぐ1点記録
   }
 });
-document.addEventListener("click", ()=>{ if(active){ primeVideo(); keepAwake(); } });
-document.addEventListener("touchend", ()=>{ if(active){ primeVideo(); } }, {passive:true});
-
-/* ---------- スリープ検知と復帰処理 ----------
-   1秒ごとのタイマーが大きく飛んでいたら、その間スリープ（または他アプリ）で止まっていたと判断する */
-let lastTick=Date.now(), gapTotal=0, gapCount=0, resumeBusy=false, lastResumeAt=0;
-function checkSleepGap(){
-  const now=Date.now(), d=now-lastTick; lastTick=now;
-  if(active && d > 20000){                                   // 20秒以上タイマーが止まっていた＝スリープしていた
-    gapTotal+=d; gapCount++;
-    try{ navigator.vibrate && navigator.vibrate([120,80,120]); }catch(e){}
-    showWarn(`画面が消えて約${Math.max(1,Math.round(d/60000))}分間 記録が止まっていました（これまで${gapCount}回・合計 約${Math.max(1,Math.round(gapTotal/60000))}分）。復帰して記録を再開しました。画面の消灯防止の設定をご確認ください`, 180);
-    onResume();
-  }
-}
-async function onResume(){
-  if(!active || resumeBusy) return;
-  if(Date.now()-lastResumeAt < 20000) return;                // 直前に復帰処理をしたばかりなら二重にしない
-  resumeBusy=true; lastResumeAt=Date.now();
-  try{
-    /* 位置は古い可能性が高いので取り直してから記録する */
-    await new Promise(res=>{
-      if(!navigator.geolocation){ res(); return; }
-      navigator.geolocation.getCurrentPosition(p=>{
-        lastFix={lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, t:Date.now()};
-        res();
-      }, ()=>res(), {enableHighAccuracy:true, maximumAge:0, timeout:20000});
-    });
-    if(active) await recordPoint(true);
-    if(dark) ecoGps(true);                                     // 省電力中なら1分おきのGPSを取り直す
-    flushPending();
-  }finally{ resumeBusy=false; }
-}
+document.addEventListener("click", ()=>{ if(active){ keepAwake(); if(!compassOn) startCompass(); } });   // 再開後は最初のタップで方位を有効に
 
 /* ================================================================
    記録（開始・地点記録・終了）
@@ -866,14 +817,13 @@ function getPending(){ try{ return JSON.parse(localStorage.getItem(LS_PENDING)||
 function setPending(a){ localStorage.setItem(LS_PENDING, JSON.stringify(a)); }
 
 async function startRec(){
+  startCompass();                 // iPhoneの方位の許可はタップ操作の中で求める必要がある
   const pid = Number($("selPam").value);
   if(!pid){ toast("配るビラを選んでください", true); return; }
   const staff = $("staff").value.trim();
   const p = pams.find(x=>x.id===pid);
   const rr = routes.find(x=>x.id===$("selRoute").value) || null;
   const btn=$("btnStart"); btn.disabled=true; btn.textContent="開始しています…";
-  /* 予備の動画をタップの中で一度だけ再生開始しておく（iPhoneは操作の外から動画を始められないため）。Wake Lock が取れれば自動で止める */
-  try{ const v=awakeVideoEl(); const pr=v.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
   try{
     const rows = await api(`/rest/v1/flyer_logs`, {method:"POST", headers:JSONR, body:JSON.stringify({
       started_at:new Date().toISOString(), staff:staff||null, pamphlet_id:pid, pamphlet_name:p?p.name:null, status:"recording",
@@ -886,7 +836,6 @@ async function startRec(){
                lastPt:null, lastPtAt:0, lastGeo:null, geoCalls:0, distance:0,
                routeId: rr ? rr.id : null, routeTitle: rr ? rr.title : "", routeDone:0 };
     points = [];
-    gapTotal=0; gapCount=0;
     route = rr ? routeFromRow(rr) : null;
     routeNextIdx=null; routeLastDone=null; routeSkipped=new Set();
     pickNext(); renderRoute();
@@ -896,7 +845,6 @@ async function startRec(){
     toast("配布の記録を開始しました");
   }catch(e){
     toast("開始できませんでした："+e.message, true);
-    stopVideo();
   }finally{
     btn.disabled=false; btn.textContent="配布を開始";
   }
@@ -904,11 +852,11 @@ async function startRec(){
 
 function beginTracking(){
   startWatch();
+  startCompass();                 // Androidは許可なしで始まる
   keepAwake();
   clearInterval(recTimer); clearInterval(clockTimer);
   recTimer = setInterval(()=>{ if(!ecoTimer) recordPoint(false); }, INTERVAL_SEC*1000);   // 省電力中は取得時に記録するので二重にしない
-  lastTick=Date.now();
-  clockTimer = setInterval(()=>{ checkSleepGap(); updateClock(); }, 1000);
+  clockTimer = setInterval(updateClock, 1000);
   updateClock();
   resetIdle();
   // 最初の1点は位置が取れ次第すぐ記録
@@ -928,13 +876,7 @@ function updateClock(){
     + (route ? `／建物 ${route.items.length-routePending().length}／${route.items.length}` : "");
   updateDark();
 }
-let stickyUntil=0;
-function showWarn(msg, stickySec){
-  if(!msg && Date.now()<stickyUntil) return;               // スリープ通知などは地点記録で消さず、しばらく残す
-  stickyUntil = (msg && stickySec) ? Date.now()+stickySec*1000 : 0;
-  const w=$("recWarn"); w.textContent=msg||""; w.classList.toggle("show", !!msg);
-  updateDark();
-}
+function showWarn(msg){ const w=$("recWarn"); w.textContent=msg||""; w.classList.toggle("show", !!msg); }
 
 let recording=false;
 async function recordPoint(manual){
@@ -1048,7 +990,7 @@ async function finishRec(){
     const body={
       ended_at:ended.toISOString(), minutes, distance_m:Math.round(active.distance),
       items:[{pamphlet_id:active.pid, name:active.pname, count}], total_count:count,
-      towns, memo:[$("memo").value.trim(), gapCount?`（画面消灯で記録が${gapCount}回・約${Math.max(1,Math.round(gapTotal/60000))}分止まりました）`:""].filter(Boolean).join(" ")||null, status:"done",
+      towns, memo:$("memo").value.trim()||null, status:"done",
       route_done: route ? route.items.filter(x=>x.done&&x.done_log_id===active.logId).length : 0
     };
     await api(`/rest/v1/flyer_logs?id=eq.${active.logId}`, {method:"PATCH", headers:JSONH, body:JSON.stringify(body)});
@@ -1089,7 +1031,6 @@ function endTracking(){
   if(routeLayer) routeLayer.clearLayers();
   $("routePanel").style.display="none";
   if(recLine){ recLine.setLatLngs([]); recDots.clearLayers(); }
-  if(recArrows) recArrows.clearLayers();
   loadRoutes();                       // 未配布件数を最新にする
 }
 
@@ -1129,44 +1070,8 @@ async function resumeIfActive(){
 /* ================================================================
    地図（記録中）
 ================================================================ */
-/* ---------- 軌跡の向き矢印（Googleマップ風の白い「›」を一定間隔で並べる） ---------- */
-const ARROW_PX  = 70;    // 矢印の間隔（画面上のピクセル）
-const ARROW_MAX = 600;   // 1つの地図に描く矢印の上限（重くならないように）
-function arrowIcon(deg, col){
-  return L.divIcon({className:"trk-arrow", iconSize:[20,20], iconAnchor:[10,10],
-    html:`<svg width="20" height="20" viewBox="0 0 20 20" style="transform:rotate(${deg.toFixed(1)}deg)">
-      <path d="M6.5 4.5 L13.5 10 L6.5 15.5" fill="none" stroke="${col}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M6.5 4.5 L13.5 10 L6.5 15.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`});
-}
-function arrowPane(m){
-  if(!m.getPane("arrows")){ m.createPane("arrows"); m.getPane("arrows").style.zIndex=450; m.getPane("arrows").style.pointerEvents="none"; }
-}
-/* tracks: [{ll:[[lat,lng],…], col}]。表示範囲（少し広め）の中だけに置く */
-function drawArrows(m, layer, tracks){
-  layer.clearLayers();
-  const view=m.getBounds().pad(0.3);
-  let n=0;
-  for(const t of tracks){
-    const pts=t.ll.map(x=>m.latLngToLayerPoint(x));
-    let next=ARROW_PX/2;                       // 線の始まりから最初の矢印までの距離
-    for(let i=0;i<pts.length-1 && n<ARROW_MAX;i++){
-      const a=pts[i], b=pts[i+1], len=a.distanceTo(b);
-      if(len<1) continue;
-      if(dist(t.ll[i][0],t.ll[i][1],t.ll[i+1][0],t.ll[i+1][1])>=2000){ next=ARROW_PX/2; continue; }   // GPSの飛びには付けない
-      const deg=Math.atan2(b.y-a.y, b.x-a.x)*180/Math.PI;
-      while(next<len && n<ARROW_MAX){
-        const ll=m.layerPointToLatLng(L.point(a.x+(b.x-a.x)*next/len, a.y+(b.y-a.y)*next/len));
-        if(view.contains(ll)){ L.marker(ll,{icon:arrowIcon(deg,t.col), pane:"arrows", interactive:false, keyboard:false}).addTo(layer); n++; }
-        next+=ARROW_PX;
-      }
-      next-=len;
-    }
-  }
-}
-
 const TILE="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTR='&copy; OpenStreetMap contributors';
-let recArrows=null;
 let recMap=null, recLine=null, recDots=null, meMarker=null, recFollow=true;
 function initRecMap(){
   if(recMap){ setTimeout(()=>{ recMap.invalidateSize(); drawRec(); },60); return; }
@@ -1174,9 +1079,6 @@ function initRecMap(){
   L.tileLayer(TILE,{maxZoom:19, attribution:ATTR}).addTo(recMap);
   recLine=L.polyline([], {color:"#D93025", weight:5, opacity:.85}).addTo(recMap);
   recDots=L.layerGroup().addTo(recMap);
-  arrowPane(recMap);
-  recArrows=L.layerGroup().addTo(recMap);
-  recMap.on("moveend", drawRecArrows);
   const c = lastFix ? [lastFix.lat,lastFix.lng] : [35.40,139.62];
   recMap.setView(c, 17);
   recMap.on("dragstart", ()=>{ recFollow=false; });
@@ -1194,20 +1096,17 @@ function drawRec(){
     L.circleMarker([p.lat,p.lng],{radius:4, color:"#fff", weight:1.5, fillColor:col, fillOpacity:1})
       .bindPopup(`${fmtT(p.ts)}<br>${esc(p.address||p.town||"")}`).addTo(recDots);
   });
-  drawRecArrows();
   updateMe();
   drawRoute();
-}
-function drawRecArrows(){
-  if(!recMap || !recArrows) return;
-  if(!active || dark){ if(!active) recArrows.clearLayers(); return; }
-  drawArrows(recMap, recArrows, [{ll:points.map(p=>[p.lat,p.lng]), col:pamColor(active.pid)}]);
 }
 function updateMe(){
   if(!recMap || !lastFix || dark) return;
   const ll=[lastFix.lat,lastFix.lng];
-  if(!meMarker) meMarker=L.marker(ll,{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]}), interactive:false}).addTo(recMap);
-  else meMarker.setLatLng(ll);
+  if(!meMarker){
+    meMarker=L.marker(ll,{icon:meIcon("me"), interactive:false, keyboard:false, zIndexOffset:2000}).addTo(recMap);
+    headingSubs.add(()=>{ if(!dark && meMarker) setMeHeading(meMarker, currentHeading(lastFix)); });
+  }else meMarker.setLatLng(ll);
+  setMeHeading(meMarker, currentHeading(lastFix));
   if(recFollow) recMap.panTo(ll);
 }
 
@@ -1257,15 +1156,12 @@ async function loadHist(){
   await histLoading; histLoading=null;
 }
 
-let histMap=null, histLayer=null, histFitted=false, histArrows=null, histTracks=[];
+let histMap=null, histLayer=null, histFitted=false;
 function initHistMap(){
   if(histMap){ setTimeout(()=>histMap.invalidateSize(),60); return; }
   histMap=L.map("histMap",{zoomControl:true}).setView([35.40,139.62],14);
   L.tileLayer(TILE,{maxZoom:19, attribution:ATTR}).addTo(histMap);
   histLayer=L.layerGroup().addTo(histMap);
-  arrowPane(histMap);
-  histArrows=L.layerGroup().addTo(histMap);
-  histMap.on("moveend", ()=>drawArrows(histMap, histArrows, histTracks));
   addLocateControl(histMap);
   addFullscreenControl(histMap);
   addWardLayer(histMap);
@@ -1273,7 +1169,8 @@ function initHistMap(){
 }
 /* ---------- 現在地ボタン（Googleマップと同じ青い点。押したときだけ表示し、もう一度押すと消す） ---------- */
 function addLocateControl(m){
-  let btn=null, wid=null, dot=null, ring=null, centered=false, lastAt=0;
+  let btn=null, wid=null, dot=null, ring=null, centered=false, lastAt=0, fix=null;
+  const sub=()=>{ if(dot) setMeHeading(dot, currentHeading(fix)); };
   const Ctl=L.Control.extend({ options:{position:"topleft"}, onAdd(){
     btn=L.DomUtil.create("button","loc-btn");
     btn.type="button"; btn.title="現在地を表示"; btn.setAttribute("aria-label","現在地を表示"); btn.setAttribute("aria-pressed","false");
@@ -1287,18 +1184,22 @@ function addLocateControl(m){
     if(wid!=null) navigator.geolocation.clearWatch(wid);
     wid=null;
     if(dot){ m.removeLayer(dot); m.removeLayer(ring); dot=ring=null; }
+    headingSubs.delete(sub); fix=null;
     btn.classList.remove("on","wait"); btn.setAttribute("aria-pressed","false"); btn.title="現在地を表示";
   }
   function toggle(){
     if(wid!=null){ stop(); return; }                       // 表示中にもう一度押すと消す
     if(!navigator.geolocation){ toast("この端末は位置情報に対応していません", true); return; }
     centered=false; btn.classList.add("wait");
+    startCompass(); headingSubs.add(sub);
     wid=navigator.geolocation.watchPosition(p=>{
       const ll=[p.coords.latitude, p.coords.longitude], acc=Math.min(p.coords.accuracy||30, 2000);
+      fix={heading:gpsHeading(p), t:Date.now()};
       if(!dot){
         ring=L.circle(ll,{radius:acc, color:"#1A73E8", weight:1, opacity:.5, fillColor:"#1A73E8", fillOpacity:.12, interactive:false}).addTo(m);
-        dot=L.marker(ll,{icon:L.divIcon({className:"", html:'<div class="loc-dot"></div>', iconSize:[24,24], iconAnchor:[12,12]}), interactive:false, keyboard:false, zIndexOffset:2000}).addTo(m);
+        dot=L.marker(ll,{icon:meIcon("loc-dot"), interactive:false, keyboard:false, zIndexOffset:2000}).addTo(m);
       }else{ dot.setLatLng(ll); ring.setLatLng(ll); ring.setRadius(acc); }
+      sub();
       btn.classList.remove("wait"); btn.classList.add("on"); btn.setAttribute("aria-pressed","true"); btn.title="現在地を消す";
       if(!centered){ m.setView(ll, Math.max(m.getZoom(), 16)); centered=true; }
       lastAt=Date.now();
@@ -1396,7 +1297,6 @@ function drawHist(){
   if(!histMap) return;
   histLayer.clearLayers();
   const all=[];
-  histTracks=[];
   histLogs.forEach(l=>{
     const pts=ptsOf(l.id); if(!pts.length) return;
     const ll=pts.map(p=>[p.lat,p.lng]); all.push(...ll);
@@ -1405,7 +1305,6 @@ function drawHist(){
     line.on("click",()=>selectLog(l.id));
     line.bindTooltip(`${fmtD(l.started_at)} ${esc(l.pamphlet_name||"")}`,{sticky:true});
     histLayer.addLayer(line);
-    if(!selLog || sel) histTracks.push({ll, col});      // 選択中は選んだ記録だけに矢印
     if(sel) pts.forEach(p=>histLayer.addLayer(
       L.circleMarker([p.lat,p.lng],{radius:4,color:"#fff",weight:1.5,fillColor:col,fillOpacity:1})
         .bindPopup(`${fmtT(p.ts)}<br>${esc(p.address||p.town||"")}`)));
@@ -1416,7 +1315,6 @@ function drawHist(){
   }else if(all.length){
     histMap.fitBounds(all,{padding:[30,30],maxZoom:17});
   }
-  drawArrows(histMap, histArrows, histTracks);
 }
 function selectLog(id){
   selLog = selLog===id ? null : id;            // 同じ記録をもう一度タップで選択解除

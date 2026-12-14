@@ -52,6 +52,29 @@
   .tile .name{font-size:17px; font-weight:700; color:var(--navy); letter-spacing:.03em;}
   .tile .desc{font-size:12px; color:var(--sub); line-height:1.6;}
 
+  /* ===== 街頭活動の予定（Googleカレンダー連携） ===== */
+  .sched{background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px 10px; margin-bottom:14px;}
+  .sched-h{display:flex; align-items:baseline; gap:8px; margin-bottom:6px; flex-wrap:wrap;}
+  .sched-h h2{font-size:15px; color:var(--navy); letter-spacing:.04em;}
+  .sched-h small{font-size:11.5px; color:var(--sub);}
+  .sched-h .r{margin-left:auto; display:flex; gap:6px;}
+  .sched-h button, .sched-h a.lnk{border:1px solid var(--line); background:#fff; color:var(--navy); border-radius:6px;
+    font-size:12px; font-weight:700; padding:4px 9px; cursor:pointer; font-family:inherit; text-decoration:none;}
+  .sched .day{font-size:12.5px; font-weight:700; color:var(--navy); margin:8px 0 4px; display:flex; align-items:center; gap:8px;}
+  .sched .day.today{font-size:14px;}
+  .sched .day .badge{font-size:10.5px; color:#fff; background:var(--red); border-radius:99px; padding:1px 8px;}
+  .sched .it{display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid var(--line); border-left:5px solid var(--c,#2E5496);
+    border-radius:9px; margin-bottom:6px; text-decoration:none; color:var(--text); background:#fff;}
+  .sched .it:active{background:#E9EFFA;}
+  .sched .it.done{opacity:.6;}
+  .sched .it .tm{font-size:13px; font-weight:700; color:var(--navy); font-variant-numeric:tabular-nums; white-space:nowrap; min-width:5.2em;}
+  .sched .it .pl{flex:1; min-width:0;}
+  .sched .it .pl b{display:block; font-size:15px; color:var(--navy); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .sched .it .pl small{display:block; font-size:11.5px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .sched .it .kind{font-size:11px; font-weight:700; color:#fff; background:var(--c,#2E5496); border-radius:6px; padding:2px 7px; white-space:nowrap;}
+  .sched .empty{font-size:12.5px; color:var(--sub); padding:6px 0;}
+  .sched .note{font-size:11px; color:var(--sub); padding-top:6px; border-top:1px solid #E6EBF4; margin-top:4px; line-height:1.6;}
+
   /* ===== 統計情報 ===== */
   .stats{background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px 6px; margin-top:16px;}
   .stats-h{display:flex; align-items:baseline; gap:8px; margin-bottom:4px;}
@@ -124,6 +147,15 @@
 </div>
 
 <main>
+  <section class="sched" aria-labelledby="schedTitle">
+    <div class="sched-h">
+      <h2 id="schedTitle">街頭活動の予定</h2><small>Googleカレンダー「佐野英志事務所」と自動同期</small>
+      <div class="r"><button type="button" id="btnSync" onclick="syncNow()" hidden>今すぐ同期</button><button type="button" onclick="loadSched()">更新</button></div>
+    </div>
+    <div id="schedBody"><div class="empty">読み込み中…</div></div>
+    <div class="note" id="schedNote"></div>
+  </section>
+
   <nav class="grid" aria-label="メニュー">
     <button type="button" class="tile" style="--c:#D93025" onclick="openSub('subPoster')" aria-haspopup="dialog">
       <span class="ico">&#128247;</span>
@@ -313,19 +345,95 @@ async function loadStats(){
 const PASSCODE = "sano2026";      // 他の画面と共通（""で無効化）
 const $ = id => document.getElementById(id);
 
+/* ================================================================
+   街頭活動の予定（Googleカレンダー → Apps Script が15分ごとに Supabase へ同期したもの）
+   朝立ち・夕立ち・街頭演説 → speech_plans ／ ポスティング → posting_plans
+================================================================ */
+const CAL_SYNC_URL = "";          // Apps Script のウェブアプリURL（…/exec）。入れると「今すぐ同期」ボタンが出る。空でも15分ごとの自動同期は動く
+const CAL_SYNC_KEY = "sano2026";  // Apps Script 内の ACCESS_KEY と同じ
+const SCHED_DAYS   = 7;           // 今日から何日先まで表示するか
+const KIND = {
+  am:      {label:"朝立ち",     c:"#D9A21B", href:d=>`enzetsu.html?tab=cal&date=${d}`},
+  pm:      {label:"夕立ち",     c:"#6E55C8", href:d=>`enzetsu.html?tab=cal&date=${d}`},
+  posting: {label:"ポスティング", c:"#D93025", href:()=>`flyer.html`}
+};
+const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const hm = t => t ? String(t).slice(0,5) : "";
+const escH = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function slotOfPlan(p){
+  if(p.slot==="am"||p.slot==="pm") return p.slot;
+  const hh=parseInt(String(p.start_time||"").slice(0,2),10); return isNaN(hh)||hh<12 ? "am" : "pm";
+}
+async function loadSched(){
+  const box=$("schedBody");
+  const t0=new Date(); t0.setHours(0,0,0,0);
+  const t1=new Date(t0); t1.setDate(t1.getDate()+SCHED_DAYS);
+  const from=ymdLocal(t0), to=ymdLocal(t1), today=from;
+  let sp=[], po=[], err=[];
+  try{ sp=await sbRows(`/rest/v1/speech_plans?select=id,plan_date,slot,start_time,end_time,place,note,status,gcal_id&plan_date=gte.${from}&plan_date=lt.${to}&status=neq.skip&order=plan_date.asc,start_time.asc`); }
+  catch(e){ err.push("街頭演説の予定"); }
+  try{ po=await sbRows(`/rest/v1/posting_plans?select=id,plan_date,start_time,end_time,place,title,note,status,gcal_id&plan_date=gte.${from}&plan_date=lt.${to}&status=neq.skip&order=plan_date.asc,start_time.asc`); }
+  catch(e){ /* 表がまだ無い場合は無視 */ }
+  const items=[
+    ...sp.map(p=>({...p, kind:slotOfPlan(p)})),
+    ...po.map(p=>({...p, kind:"posting", place:p.place||p.title}))
+  ].sort((a,b)=> a.plan_date<b.plan_date?-1: a.plan_date>b.plan_date?1 : String(a.start_time||"").localeCompare(String(b.start_time||"")));
+  const WD="日月火水木金土";
+  const byDate={}; items.forEach(it=>{ (byDate[it.plan_date]=byDate[it.plan_date]||[]).push(it); });
+  let html="";
+  for(let i=0;i<SCHED_DAYS;i++){
+    const d=new Date(t0); d.setDate(d.getDate()+i); const k=ymdLocal(d);
+    const list=byDate[k]||[];
+    if(i>0 && !list.length) continue;                                     // 今日以外は予定のある日だけ
+    html+=`<div class="day${i===0?" today":""}">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）${i===0?'<span class="badge">今日</span>':i===1?"明日":""}</div>`;
+    if(!list.length){ html+=`<div class="empty">今日の街頭活動の予定はありません</div>`; continue; }
+    list.forEach(it=>{
+      const K=KIND[it.kind];
+      const note=(it.note||"").replace(/／?Googleカレンダーから同期/,"").replace(/^／|／$/g,"");
+      html+=`<a class="it${it.status==="done"?" done":""}" style="--c:${K.c}" href="${K.href(it.plan_date)}">
+        <span class="tm">${hm(it.start_time)}${it.end_time?"〜"+hm(it.end_time):""}</span>
+        <span class="pl"><b>${escH(it.place||"（場所未定）")}</b>${note?`<small>${escH(note)}</small>`:""}</span>
+        <span class="kind">${K.label}${it.status==="done"?"・実施済":""}</span>
+      </a>`;
+    });
+  }
+  box.innerHTML=html||'<div class="empty">予定はありません</div>';
+  const n=new Date();
+  $("schedNote").textContent=`${n.getMonth()+1}/${n.getDate()} ${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")} 時点／Googleカレンダーの変更は15分以内に反映されます。朝立ち・夕立ちをタップすると街頭演説のその日の予定へ、ポスティングはビラ配布記録へ移動します`
+    + (err.length?`／読み込めなかった項目：${err.join("・")}`:"");
+  $("btnSync").hidden=!CAL_SYNC_URL;
+}
+async function syncNow(){
+  if(!CAL_SYNC_URL) return;
+  const b=$("btnSync"); b.disabled=true; b.textContent="同期中…";
+  try{
+    const ctl=new AbortController(); const tm=setTimeout(()=>ctl.abort(),30000);
+    const r=await fetch(`${CAL_SYNC_URL}?key=${encodeURIComponent(CAL_SYNC_KEY)}`,{signal:ctl.signal, redirect:"follow"});
+    clearTimeout(tm);
+    const js=await r.json();
+    if(!js.ok) throw new Error(js.error||"失敗");
+    const s=js.speech_plans||{}, q=js.posting_plans||{};
+    alert(`同期しました\n街頭演説：追加${s.added||0}・更新${s.updated||0}・削除${s.deleted||0}\nポスティング：追加${q.added||0}・更新${q.updated||0}・削除${q.deleted||0}`);
+    await loadSched();
+  }catch(e){ alert("同期できませんでした："+e.message); }
+  finally{ b.disabled=false; b.textContent="今すぐ同期"; }
+}
+
 function checkGate(){
   if($("gateInput").value === PASSCODE){
     localStorage.setItem("poster_gate","ok");
     $("gate").style.display="none";
-    loadStats();
+    loadSched(); loadStats();
   }else{
     $("gateMsg").textContent="パスコードが違います";
   }
 }
 if(!PASSCODE || localStorage.getItem("poster_gate")==="ok"){
   $("gate").style.display="none";
-  loadStats();
+  loadSched(); loadStats();
 }
+/* 画面に戻ってきたとき（他の画面から戻る・スリープ復帰）に予定を取り直す */
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && $("gate").style.display==="none") loadSched(); });
 $("gateInput").addEventListener("keydown", e=>{ if(e.key==="Enter") checkGate(); });
 
 /* サブメニュー */

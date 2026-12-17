@@ -123,7 +123,7 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
 
   <section class="card" style="padding:10px">
     <div class="tbl" id="tblWrap"><table>
-      <thead><tr><th>世帯</th><th>町名</th><th>番地</th><th>マンション名</th><th>部屋</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th></th></tr></thead>
+      <thead><tr><th>世帯</th><th>町名</th><th>番地</th><th>マンション名・戸建ては号</th><th>部屋</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th></th></tr></thead>
       <tbody id="tbody"></tbody>
     </table></div>
   </section>
@@ -712,6 +712,13 @@ async function save(mode) {
     town: F.town.value.trim(), banchi: F.banchi.value, mansion: F.mansion.value.trim(), room: F.room.value,
     name, sur, giv, yomi: F.yomi.value.trim().replace(/　+$/, ""), birth: b ? b.iso : "", sex: F.sex.value
   };
+  // 同じ人物の二重登録チェック：氏名が同じで、生年月日が同じ（どちらか未入力なら町名・番地が同じ）
+  const dup = findDuplicate(name, b ? b.iso : "", rec.town, rec.banchi, state.editingId);
+  if (dup) {
+    let bw = ""; if (dup.birth) { const [y, m, d] = dup.birth.split("-").map(Number); bw = toWareki(y, m, d).text; }
+    const msg = "「" + dup.name + "」" + (bw ? "（" + bw + "）" : "") + "は世帯" + dup.hh + "（" + [dup.town, dup.banchi, dup.mansion, dup.room].filter(Boolean).join(" ") + "）にすでに登録されています。同じ人ではありませんか？それでも登録しますか？";
+    if (!await ask(msg)) { focusField("giv"); return; }
+  }
   const def = hhOfForm(), want = hhInput() || def;
   let moved = false;
   if (want !== def) {
@@ -775,6 +782,19 @@ async function delRecord(id) {
   const r = records.find(x => x.id === id); if (!r) return;
   if (!await ask("「" + r.name + "」を削除しますか？")) return;
   records = records.filter(x => x.id !== id); saveAll(); render();
+}
+
+/* ===== 二重登録チェック ===== */
+const nameKey = v => nfkc(v || "").replace(/[\s　]/g, "");
+function findDuplicate(name, birth, town, banchi, exceptId) {
+  const k = nameKey(name); if (!k) return null;
+  for (const r of fullRecords()) {
+    if (r.id === exceptId || nameKey(r.name) !== k) continue;
+    if (birth && r.birth) { if (birth === r.birth) return r; continue; }
+    // 生年月日がどちらか未入力：住所（町名・番地）が同じなら同一人物の可能性
+    if ((town || "") === (r.town || "") && (banchi || "") === (r.banchi || "")) return r;
+  }
+  return null;
 }
 
 /* ===== 一覧 ===== */

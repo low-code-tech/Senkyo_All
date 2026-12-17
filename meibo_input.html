@@ -15,6 +15,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Yu Gothic UI","
 header{display:flex;align-items:center;gap:12px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 header h1{font-size:17px;margin:0;font-weight:700}
 header .stat{color:var(--sub);font-size:13px}
+.who{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+.who input{font:inherit;font-size:15px;width:9em;padding:5px 8px;border:1px solid var(--line);border-radius:7px;color:var(--ink)}
+.who input.need{border-color:var(--warn);background:#fff7f3;outline:2px solid #f4c7b3}
 header .sp{flex:1}
 button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 12px;cursor:pointer}
 button:hover{background:#f0f3f7}
@@ -81,6 +84,7 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
 <header>
   <h1>名簿入力支援 <span style="font-weight:400;color:var(--sub);font-size:13px">横浜市磯子区</span></h1>
   <span class="stat" id="stat"></span>
+  <label class="who">入力者<input id="who" autocomplete="off" placeholder="名前を入力"></label>
   <span class="sp"></span>
   <button id="btnCsv">CSV出力</button>
   <button id="btnSet">辞書・設定</button>
@@ -123,7 +127,7 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
 
   <section class="card" style="padding:10px">
     <div class="tbl" id="tblWrap"><table>
-      <thead><tr><th>世帯</th><th>町名</th><th>番地</th><th>マンション名・戸建ては号</th><th>部屋</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th></th></tr></thead>
+      <thead><tr><th>世帯</th><th>町名</th><th>番地</th><th>マンション名・戸建ては号</th><th>部屋</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th>入力者</th><th></th></tr></thead>
       <tbody id="tbody"></tbody>
     </table></div>
   </section>
@@ -705,6 +709,7 @@ async function save(mode) {
   const sur = F.sur.value.trim(), giv = F.giv.value.trim();
   const name = joinName(sur, giv);
   if (!name) { toast("苗字・名前が空です"); focusField("sur"); return; }
+  if (!requireWho()) return;
   const b = parseBirth(F.birth.value, baseDate());
   if (b && b.error) { toast("生年月日：" + b.error); focusField("birth"); return; }
   if (F.town.value && !isTown(F.town.value) && !await ask("町名「" + F.town.value + "」は磯子区の町名にありません。このまま登録しますか？")) { focusField("town"); return; }
@@ -728,7 +733,7 @@ async function save(mode) {
   settings.hh = Math.max(settings.hh || 0, want);
   if (state.editingId) {
     const r = records.find(x => x.id === state.editingId);
-    if (r) Object.assign(r, rec, { hh: want });
+    if (r) Object.assign(r, rec, { hh: want, by: r.by || whoName() });
     learn(rec); state.editingId = null; saveAll(); render();
     toast(moved ? "世帯" + want + "に移しました（住所も合わせました）" : "修正しました");
     resetForm("new"); return;
@@ -736,6 +741,7 @@ async function save(mode) {
   rec.hh = want;
   rec.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   rec.created = new Date().toISOString();
+  rec.by = whoName();
   records.push(rec); state.hh = rec.hh;
   learn(rec); saveAll(); render();
   toast(moved ? "世帯" + want + "に追加しました（住所も合わせました）" : "登録しました（" + rec.name + "）");
@@ -784,6 +790,21 @@ async function delRecord(id) {
   records = records.filter(x => x.id !== id); saveAll(); render();
 }
 
+/* ===== 入力者 ===== */
+const WHO = $("who");
+const whoName = () => (settings.who || "").trim();
+function whoCheck() { WHO.classList.toggle("need", !whoName()); }
+WHO.value = settings.who || "";
+WHO.addEventListener("input", () => { settings.who = WHO.value.trim(); saveAll(); whoCheck(); });
+WHO.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (whoName()) focusField(F.town.value ? "banchi" : "town"); } });
+function requireWho() {
+  if (whoName()) return true;
+  toast("右上の「入力者」に名前を入れてください"); whoCheck(); WHO.focus(); return false;
+}
+// ファイル名に使えない文字を除く
+const fileSafe = v => (v || "").replace(/[\\/:*?"<>|\s　]/g, "");
+const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, "0"); return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + "_" + z(d.getHours()) + z(d.getMinutes()); };
+
 /* ===== 二重登録チェック ===== */
 const nameKey = v => nfkc(v || "").replace(/[\s　]/g, "");
 function findDuplicate(name, birth, town, banchi, exceptId) {
@@ -810,7 +831,7 @@ function fullRecords() {
 function render() {
   const base = baseDate();
   const tb = $("tbody");
-  if (!records.length) tb.innerHTML = '<tr><td colspan="11" class="empty">まだ登録がありません</td></tr>';
+  if (!records.length) tb.innerHTML = '<tr><td colspan="12" class="empty">まだ登録がありません</td></tr>';
   else {
     let alt = false, prevHh = null, prev = null;
     tb.innerHTML = fullRecords().map(r => {
@@ -822,7 +843,7 @@ function render() {
       if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); bw = toWareki(y, m, d).text; }
       const cls = (alt ? "alt" : "") + (r.id === state.editingId ? " editing" : "");
       return '<tr class="' + cls + '"><td>' + esc(r.hh) + "</td><td>" + ad("town") + "</td><td>" + ad("banchi") + "</td><td>" + ad("mansion") + "</td><td>" + ad("room") +
-        "</td><td>" + esc(r.name) + "</td><td>" + esc(r.yomi) + "</td><td>" + esc(bw) + "</td><td>" + esc(ageFromIso(r.birth, base)) + "</td><td>" + esc(r.sex) +
+        "</td><td>" + esc(r.name) + "</td><td>" + esc(r.yomi) + "</td><td>" + esc(bw) + "</td><td>" + esc(ageFromIso(r.birth, base)) + "</td><td>" + esc(r.sex) + "</td><td>" + esc(r.by || "") +
         '</td><td class="act"><button data-e="' + r.id + '">修正</button> <button data-d="' + r.id + '">削除</button></td></tr>';
     }).join("");
     const w = $("tblWrap"); if (!state.editingId) w.scrollTop = w.scrollHeight;
@@ -862,18 +883,20 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const today = () => { const d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0"); };
-const REC_HEAD = ["世帯番号", "町名", "番地", "マンション名", "部屋番号", "苗字", "名前", "よみがな", "生年月日（和暦）", "生年月日（西暦）", "年齢", "性別", "登録日時"];
+const REC_HEAD = ["世帯番号", "町名", "番地", "マンション名", "部屋番号", "苗字", "名前", "よみがな", "生年月日（和暦）", "生年月日（西暦）", "年齢", "性別", "登録日時", "入力者"];
 function exportRecords() {
   if (!records.length) return toast("名簿が空です");
+  if (!requireWho()) return;
   const base = baseDate();
   const rows = [REC_HEAD.slice()];
   rows[0][10] = "年齢（" + base.getFullYear() + "/" + (base.getMonth() + 1) + "/" + base.getDate() + "時点）";
   for (const r of fullRecords()) {
     let bw = ""; if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); bw = toWareki(y, m, d).text; }
     const [rs, rg] = r.sur !== undefined ? [r.sur, r.giv] : splitName(r.name);
-    rows.push([r.hh, r.town, asText(r.banchi), r.mansion, asText(r.room), rs, rg, r.yomi, bw, r.birth ? r.birth.replace(/-/g, "/") : "", ageFromIso(r.birth, base), r.sex, r.created ? new Date(r.created).toLocaleString("ja-JP") : ""]);
+    rows.push([r.hh, r.town, asText(r.banchi), r.mansion, asText(r.room), rs, rg, r.yomi, bw, r.birth ? r.birth.replace(/-/g, "/") : "", ageFromIso(r.birth, base), r.sex, r.created ? new Date(r.created).toLocaleString("ja-JP") : "", r.by || ""]);
   }
-  download("名簿入力_磯子区_" + today() + ".csv", toCsv(rows));
+  // 入力者名と日時をファイル名に入れて、ほかのパソコンのファイルを上書きしないようにする
+  download("名簿入力_磯子区_" + fileSafe(whoName()) + "_" + stamp() + ".csv", toCsv(rows));
 }
 let fileMode = null;
 function pickFile(mode) { fileMode = mode; $("file").value = ""; $("file").click(); }
@@ -919,24 +942,35 @@ function exportNames() {
   for (const key in userNames.giv) { const [k, y, s] = key.split("|"); rows.push(["名前", k, y, s === "m" ? "男" : s === "f" ? "女" : "", userNames.giv[key]]); }
   download("人名辞書_追加分_" + today() + ".csv", toCsv(rows));
 }
-function importRecords(rows) {
+async function importRecords(rows) {
   const h = (rows[0] || []).map(x => x.trim());
   const col = n => h.indexOf(n);
-  const c = { hh: col("世帯番号"), town: col("町名"), banchi: col("番地"), mansion: col("マンション名"), room: col("部屋番号"), name: col("氏名"), sur: col("苗字"), giv: col("名前"), yomi: col("よみがな"), iso: col("生年月日（西暦）"), sex: col("性別") };
+  const c = { hh: col("世帯番号"), town: col("町名"), banchi: col("番地"), mansion: col("マンション名"), room: col("部屋番号"), name: col("氏名"), sur: col("苗字"), giv: col("名前"), yomi: col("よみがな"), iso: col("生年月日（西暦）"), sex: col("性別"), by: col("入力者") };
   if (c.hh < 0 || (c.name < 0 && c.sur < 0)) return toast("このツールで書き出した名簿CSVを選んでください");
   const v = (r, k) => c[k] >= 0 ? (r[c[k]] || "").trim() : "";
-  const hhMap = {}; let n = 0;
+  const items = [];
   for (const r of rows.slice(1)) {
     let sur = v(r, "sur"), giv = v(r, "giv");
     if (c.sur < 0) [sur, giv] = splitName(v(r, "name"));
     const name = joinName(sur, giv); if (!name) continue;
-    const old = v(r, "hh"); if (!(old in hhMap)) { settings.hh = (settings.hh || 0) + 1; hhMap[old] = settings.hh; }
     const iso = v(r, "iso").replace(/\//g, "-");
-    const rec = { hh: hhMap[old], town: v(r, "town"), banchi: v(r, "banchi"), mansion: v(r, "mansion"), room: v(r, "room"), name, sur, giv, yomi: v(r, "yomi"), birth: /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : "", sex: v(r, "sex"),
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), created: new Date().toISOString() };
+    items.push({ old: v(r, "hh"), rec: { town: v(r, "town"), banchi: v(r, "banchi"), mansion: v(r, "mansion"), room: v(r, "room"), name, sur, giv, yomi: v(r, "yomi"), birth: /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : "", sex: v(r, "sex"), by: v(r, "by") } });
+  }
+  // すでに登録済みの人（別のパソコンで同じ人を入れた場合など）
+  const dups = items.filter(it => findDuplicate(it.rec.name, it.rec.birth, it.rec.town, it.rec.banchi, null));
+  let skip = false;
+  if (dups.length) {
+    const ex = dups.slice(0, 3).map(it => it.rec.name.replace("　", " ")).join("、");
+    skip = await ask("取り込む " + items.length + " 人のうち " + dups.length + " 人（" + ex + (dups.length > 3 ? " ほか" : "") + "）は、すでに登録されている人と同じ氏名・生年月日（または住所）です。重複している人は取り込まずにスキップしますか？（「やめる」を押すと重複分も含めて全員取り込みます）");
+  }
+  const hhMap = {}; let n = 0, sk = 0;
+  for (const it of items) {
+    if (skip && dups.includes(it)) { sk++; continue; }
+    if (!(it.old in hhMap)) { settings.hh = (settings.hh || 0) + 1; hhMap[it.old] = settings.hh; }
+    const rec = Object.assign(it.rec, { hh: hhMap[it.old], id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), created: new Date().toISOString() });
     records.push(rec); learn(rec); n++;
   }
-  saveAll(); render(); refreshDlg(); toast("名簿 " + n + " 人を追加しました");
+  saveAll(); render(); refreshDlg(); toast("名簿 " + n + " 人を追加しました" + (sk ? "（重複 " + sk + " 人はスキップ）" : ""));
 }
 
 /* ===== 設定ダイアログ ===== */
@@ -968,7 +1002,8 @@ window.addEventListener("resize", hidePop);
 /* ===== 開始 ===== */
 const last = records[records.length - 1];
 if (last) { F.town.value = last.town || ""; state.hh = last.hh; }
-render(); updateMode(); focusField(last && last.town ? "banchi" : "town");
+whoCheck();
+render(); updateMode(); if (whoName()) focusField(last && last.town ? "banchi" : "town"); else WHO.focus();
 </script>
 </body>
 </html>

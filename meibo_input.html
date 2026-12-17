@@ -28,8 +28,8 @@ main{max-width:1280px;margin:0 auto;padding:14px 18px 40px}
 .badge.new{background:var(--acc-soft);color:var(--acc)}
 .badge.edit{background:#fdeee6;color:var(--warn)}
 .grid{display:grid;gap:10px 12px}
-.g1{grid-template-columns:80px 1.3fr 110px 2fr 100px}
-.g2{grid-template-columns:2fr 2fr 1.6fr 80px;margin-top:10px}
+.g1{grid-template-columns:1.3fr 110px 2fr 100px}
+.g2{grid-template-columns:1fr 1fr 1.5fr 1.5fr 80px;margin-top:10px}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--sub);position:relative}
 label.f input{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:#fff;width:100%}
 label.f input:focus{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}
@@ -39,7 +39,7 @@ label.f input.guess{color:#8a94a3}
 .hint.ok{color:var(--ok)}.hint.err{color:var(--warn)}
 .keys{margin-top:12px;font-size:12px;color:var(--sub);display:flex;flex-wrap:wrap;gap:4px 16px}
 kbd{font-family:inherit;font-size:11px;border:1px solid #c5ccd6;border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#fafbfc;color:var(--ink)}
-#pop{position:absolute;z-index:50;background:#fff;border:1px solid #b9c3d1;border-radius:8px;box-shadow:0 8px 24px rgba(20,30,50,.16);min-width:220px;max-width:420px;padding:4px;display:none}
+#pop{max-height:60vh;overflow-y:auto;position:absolute;z-index:50;background:#fff;border:1px solid #b9c3d1;border-radius:8px;box-shadow:0 8px 24px rgba(20,30,50,.16);min-width:220px;max-width:420px;padding:4px;display:none}
 #pop .it{display:flex;align-items:baseline;gap:8px;padding:6px 9px;border-radius:5px;cursor:pointer;font-size:16px;white-space:nowrap}
 #pop .it .n{color:#9aa4b1;font-size:11px;width:12px}
 #pop .it .s{color:var(--sub);font-size:12px}
@@ -83,14 +83,14 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
   <section class="card">
     <div class="mode"><span id="modeBadge" class="badge new">新しい世帯</span><span id="modeText"></span></div>
     <div class="grid g1">
-      <label class="f">投票区<input id="vote" autocomplete="off"></label>
       <label class="f">町名<input id="town" autocomplete="off" placeholder="例：iso3 / いそ3 / 磯子3"><span class="hint" id="townHint"></span></label>
       <label class="f">番地<input id="banchi" autocomplete="off" placeholder="例：12-5"></label>
       <label class="f">マンション名<input id="mansion" autocomplete="off"><span class="hint" id="mansionHint"></span></label>
       <label class="f">部屋番号<input id="room" autocomplete="off"></label>
     </div>
     <div class="grid g2">
-      <label class="f">氏名（苗字　名前）<input id="name" autocomplete="off" placeholder="例：sano → 候補から選択"><span class="hint" id="nameHint"></span></label>
+      <label class="f">苗字<input id="sur" autocomplete="off" placeholder="例：sano"><span class="hint" id="nameHint"></span></label>
+      <label class="f">名前<input id="giv" autocomplete="off" placeholder="例：hide"></label>
       <label class="f">よみがな（自動）<input id="yomi" autocomplete="off" tabindex="-1"></label>
       <label class="f">生年月日<input id="birth" autocomplete="off" placeholder="例：s320430"><span class="hint" id="birthHint"></span></label>
       <label class="f">性別<input id="sex" autocomplete="off" placeholder="1 / 2"></label>
@@ -98,18 +98,20 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
     <div class="keys">
       <span><kbd>Tab</kbd> 候補を確定／次の欄へ</span>
       <span><kbd>↑</kbd><kbd>↓</kbd> 候補を選ぶ</span>
-      <span><kbd>1</kbd>〜<kbd>9</kbd> 氏名候補を番号で確定</span>
+      <span><kbd>1</kbd>〜<kbd>9</kbd> 苗字・名前の候補を番号で確定</span>
+      <span>苗字欄で <kbd>Space</kbd> 名前欄へ</span>
       <span><kbd>Esc</kbd> 候補を閉じる</span>
       <span><kbd>Enter</kbd> 登録して<b>同じ世帯</b>の次の人へ</span>
       <span><kbd>Shift</kbd>+<kbd>Enter</kbd> 登録して<b>新しい世帯</b>へ</span>
       <span>性別 <kbd>1</kbd>男 <kbd>2</kbd>女</span>
+      <span>町名欄に戻ると候補を出し直します</span>
     </div>
     <div class="note">日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（読みは変換前のひらがなから自動で入ります）。</div>
   </section>
 
   <section class="card" style="padding:10px">
     <div class="tbl" id="tblWrap"><table>
-      <thead><tr><th>世帯</th><th>投票区</th><th>町名</th><th>番地</th><th>マンション名</th><th>部屋</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th></th></tr></thead>
+      <thead><tr><th>世帯</th><th>町名</th><th>番地</th><th>マンション名</th><th>部屋</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th></th></tr></thead>
       <tbody id="tbody"></tbody>
     </table></div>
   </section>
@@ -365,8 +367,8 @@ function guessSex(k, y) {
 
 /* ===== 画面 ===== */
 const $ = id => document.getElementById(id);
-const F = { vote: $("vote"), town: $("town"), banchi: $("banchi"), mansion: $("mansion"), room: $("room"), name: $("name"), yomi: $("yomi"), birth: $("birth"), sex: $("sex") };
-const ORDER = ["vote", "town", "banchi", "mansion", "room", "name", "yomi", "birth", "sex"];
+const F = { town: $("town"), banchi: $("banchi"), mansion: $("mansion"), room: $("room"), sur: $("sur"), giv: $("giv"), yomi: $("yomi"), birth: $("birth"), sex: $("sex") };
+const ORDER = ["town", "banchi", "mansion", "room", "sur", "giv", "yomi", "birth", "sex"];
 let state = { hh: 0, sameHousehold: false, editingId: null, yomiManual: false, sexGuessed: false };
 const imeMap = {};     // IMEで変換した漢字 → 変換前のひらがな
 let lastKana = "";
@@ -405,6 +407,7 @@ function renderPop() {
     (pop.more > 0 ? '<div class="ft">ほか ' + pop.more + " 件（続けて入力すると絞り込みます）</div>" : "") +
     (pop.items.length === 1 ? '<div class="ft">Tab で確定</div>' : '<div class="ft">↑↓で選んで Tab で確定</div>');
 }
+function scrollPop() { const on = pop.el.querySelector(".it.on"); if (on) on.scrollIntoView({ block: "nearest" }); }
 function hidePop() { pop.el.style.display = "none"; pop.owner = null; pop.items = []; }
 const popOpenFor = el => pop.owner === el && pop.items.length > 0;
 pop.el.addEventListener("mousedown", e => {
@@ -413,8 +416,8 @@ pop.el.addEventListener("mousedown", e => {
 });
 function popKey(e) {
   if (!popOpenFor(e.target)) return false;
-  if (e.key === "ArrowDown") { pop.idx = (pop.idx + 1) % pop.items.length; renderPop(); }
-  else if (e.key === "ArrowUp") { pop.idx = (pop.idx - 1 + pop.items.length) % pop.items.length; renderPop(); }
+  if (e.key === "ArrowDown") { pop.idx = (pop.idx + 1) % pop.items.length; renderPop(); scrollPop(); }
+  else if (e.key === "ArrowUp") { pop.idx = (pop.idx - 1 + pop.items.length) % pop.items.length; renderPop(); scrollPop(); }
   else if ((e.key === "Tab" && !e.shiftKey) || e.key === "Enter") { const fn = pop.onAccept, it = pop.items[pop.idx]; hidePop(); fn(it); }
   else if (e.key === "Escape") hidePop();
   else if (pop.numKeys && /^[1-9]$/.test(e.key) && +e.key <= pop.items.length) { const fn = pop.onAccept, it = pop.items[+e.key - 1]; hidePop(); fn(it); }
@@ -423,11 +426,17 @@ function popKey(e) {
 }
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-/* --- 投票区 --- */
-F.vote.addEventListener("input", e => { if (e.isComposing) return; const v = nfkc(F.vote.value).replace(/[^\d]/g, ""); if (v !== F.vote.value) F.vote.value = v; });
 
 /* --- 町名 --- */
-function townPop() {
+function townPop(onFocus) {
+  if (onFocus) {
+    const v = F.town.value.trim();
+    if (!v) return hidePop();
+    const cur = TOWNS.find(t => t.name === v);
+    const list = (cur ? TOWNS.filter(t => t.base === cur.base) : searchTown(v)).slice().sort((a, b) => (b.name === v) - (a.name === v));
+    if (!list.length) return hidePop();
+    return showPop(F.town, list.map(t => ({ label: t.name, sub: t.yomi + (t.chome ? t.chome : ""), tag: t.name === v ? "いまの町名" : "", value: t.name })), it => { F.town.value = it.value; townCheck(); focusField("banchi"); }, { max: 12 });
+  }
   const items = searchTown(F.town.value).map(t => ({ label: t.name, sub: t.yomi + (t.chome ? t.chome : ""), value: t.name }));
   if (items.length === 1 && items[0].value === F.town.value) return hidePop();
   showPop(F.town, items, it => { F.town.value = it.value; townCheck(); focusField("banchi"); }, { max: 12 });
@@ -440,6 +449,7 @@ function townCheck() {
 }
 F.town.addEventListener("input", e => { if (!e.isComposing) liveRomaji(F.town); townPop(); });
 F.town.addEventListener("compositionend", () => townPop());
+F.town.addEventListener("focus", () => { townPop(true); setTimeout(() => { if (document.activeElement === F.town) F.town.select(); }, 0); });
 F.town.addEventListener("blur", () => {
   setTimeout(() => { if (document.activeElement !== F.town && pop.owner === F.town) hidePop(); }, 0);
   if (F.town.value && !isTown(F.town.value)) { const c = searchTown(F.town.value); if (c.length === 1) F.town.value = c[0].name; }
@@ -479,7 +489,7 @@ function mansionCandidates(town, banchi, withTown) {
   }
   for (const m of (M_BY_TOWN[town] || [])) add(m.nm, 0, m.b, rankOf(m.b), m.kind);
   const arr = [...out.values()].sort((a, b) => a.rank - b.rank || b.cnt - a.cnt || a.name.localeCompare(b.name, "ja"));
-  if (withTown) return arr;
+  if (withTown || !segs.length) return arr;
   // 番地からの候補：同じ番地・同じ号の建物を全部、同じ街区（番）は3件まで
   const near = arr.filter(x => x.rank < 2);
   return near.concat(arr.filter(x => x.rank === 2).slice(0, near.length ? 3 : 6));
@@ -495,11 +505,14 @@ function mansionPop(fromFocus) {
     if (cands.length === 1 && cands[0].name === q) return hidePop();
   }
   const h = $("mansionHint");
-  if (fromFocus) { h.className = "hint"; h.textContent = town && banchi ? (cands.length ? "" : "この番地の建物は辞書にありません（名前を打つと同じ町内から探します）") : ""; }
+  if (fromFocus) {
+    h.className = "hint";
+    h.textContent = !town ? "" : !banchi ? (cands.length ? "番地なし：" + town + "の建物 " + cands.length + " 件（名前を打つと絞り込み）" : "") : (cands.length ? "" : "この番地の建物は辞書にありません（名前を打つと同じ町内から探します）");
+  }
   if (!cands.length) return hidePop();
-  const items = cands.map(c => ({ label: c.name, sub: c.kind, tag: c.rank === 0 ? "" : (c.b ? c.b : "番地不明"), value: c.name }));
+  const items = cands.map(c => ({ label: c.name, sub: c.kind, tag: (banchi && c.rank === 0) ? "" : (c.b ? c.b : "番地不明"), value: c.name }));
   if (!q) items.push({ label: "（マンション名なし）", value: "" });
-  showPop(F.mansion, items, it => { F.mansion.value = it.value; focusField(it.value ? "room" : "name"); }, { max: 9 });
+  showPop(F.mansion, items, it => { F.mansion.value = it.value; focusField(it.value ? "room" : "sur"); }, { max: banchi ? 12 : 400 });
 }
 F.mansion.addEventListener("focus", () => mansionPop(true));
 F.mansion.addEventListener("input", e => { if (!e.isComposing) mansionPop(false); });
@@ -510,8 +523,10 @@ F.mansion.addEventListener("blur", () => { setTimeout(() => { if (document.activ
 F.room.addEventListener("input", e => { if (e.isComposing) return; const v = nfkc(F.room.value); if (v !== F.room.value) F.room.value = v; });
 F.room.addEventListener("blur", () => { F.room.value = normRoom(F.room.value); });
 
-/* --- 氏名 --- */
-function splitName(v) { const i = v.indexOf("　"); return i < 0 ? [v, null] : [v.slice(0, i), v.slice(i + 1)]; }
+/* --- 苗字・名前 --- */
+const joinName = (sur, giv) => sur && giv ? sur + "　" + giv : (sur || giv || "");
+function splitName(v) { v = v || ""; const i = v.indexOf("　"); return i < 0 ? [v, ""] : [v.slice(0, i), v.slice(i + 1)]; }
+const stripRoma = v => v.replace(/[a-zA-Z'\-]+$/, "").trim();
 function readingOf(kind, part) {
   if (!part) return "";
   // 区切り（かな・IME変換・辞書）を組み合わせて読みを作る
@@ -529,50 +544,53 @@ function readingOf(kind, part) {
 }
 function updateYomi() {
   if (state.yomiManual) return;
-  const [s, g] = splitName(F.name.value.replace(/[a-zA-Z'\-]+$/, ""));
-  const ys = readingOf("sur", s), yg = g !== null ? readingOf("giv", g) : null;
-  let txt = (ys === null ? "" : ys);
-  if (g !== null) txt += "　" + (yg === null ? "" : yg);
-  F.yomi.value = txt;
+  const s = stripRoma(F.sur.value), g = stripRoma(F.giv.value);
+  const ys = readingOf("sur", s), yg = readingOf("giv", g);
+  F.yomi.value = g ? (ys || "") + "　" + (yg || "") : (ys || "");
   const h = $("nameHint");
   if ((s && ys === null) || (g && yg === null)) { h.textContent = "読みが分からない部分があります。よみがな欄を直してください"; h.className = "hint err"; }
   else { h.textContent = ""; h.className = "hint"; }
 }
-function namePop() {
-  const v = F.name.value;
-  const [s, g] = splitName(v);
-  const kind = g === null ? "sur" : "giv";
-  const q = g === null ? s : g;
+const nameField = kind => kind === "sur" ? F.sur : F.giv;
+function namePop(kind) {
+  const el = nameField(kind), q = el.value.trim();
   const cands = searchName(kind, q);
   if (!cands.length || (cands.length === 1 && cands[0].k === q)) return hidePop();
   const items = cands.map(c => ({ label: c.k, sub: c.y, tag: kind === "giv" ? ({ m: "男", f: "女" }[c.s] || "") : "", c }));
-  showPop(F.name, items, it => acceptName(kind, it.c), { max: 9, numKeys: true });
+  showPop(el, items, it => acceptName(kind, it.c), { max: 9, numKeys: true });
 }
 function acceptName(kind, c) {
   imeMap[c.k] = c.y;
-  const [s] = splitName(F.name.value);
-  if (kind === "sur") { F.name.value = c.k + "　"; updateYomi(); focusField("name"); namePop(); }
+  nameField(kind).value = c.k; updateYomi();
+  if (kind === "sur") focusField("giv");
   else {
-    F.name.value = s + "　" + c.k; updateYomi();
     if (!F.sex.value) { const g = c.s === "m" ? "男" : c.s === "f" ? "女" : ""; if (g) { F.sex.value = g; F.sex.classList.add("guess"); state.sexGuessed = true; } }
     focusField("birth");
   }
 }
-F.name.addEventListener("input", e => {
-  if (!e.isComposing) {
-    if (F.name.value.includes(" ")) { const p = F.name.selectionStart; F.name.value = F.name.value.replace(/ /g, "　"); F.name.setSelectionRange(p, p); }
-    liveRomaji(F.name);
-    if (!F.name.value) state.yomiManual = false;
-  }
-  updateYomi(); namePop();
-});
-F.name.addEventListener("compositionupdate", e => { if (e.data && isKana(e.data)) lastKana = kata2hira(e.data); });
-F.name.addEventListener("compositionend", e => {
-  const d = e.data || "";
-  if (d && !isKana(d) && lastKana) imeMap[d] = lastKana;
-  lastKana = ""; updateYomi(); namePop();
-});
-F.name.addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== F.name && pop.owner === F.name) hidePop(); }, 0); });
+for (const kind of ["sur", "giv"]) {
+  const el = nameField(kind);
+  el.addEventListener("input", e => {
+    if (!e.isComposing) {
+      if (/[ 　]/.test(el.value)) {
+        el.value = el.value.replace(/[ 　]/g, "");
+        if (kind === "sur") { liveRomaji(el); updateYomi(); hidePop(); focusField("giv"); return; }
+      }
+      liveRomaji(el);
+      if (!F.sur.value && !F.giv.value) state.yomiManual = false;
+    }
+    updateYomi(); namePop(kind);
+  });
+  el.addEventListener("compositionupdate", e => { if (e.data && isKana(e.data)) lastKana = kata2hira(e.data); });
+  el.addEventListener("compositionend", e => {
+    const d = e.data || "";
+    if (d && !isKana(d) && lastKana) imeMap[d] = lastKana;
+    lastKana = ""; updateYomi(); namePop(kind);
+  });
+  el.addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== el && pop.owner === el) hidePop(); }, 0); });
+}
+// 名前欄が空のとき Backspace で苗字欄へ戻る
+F.giv.addEventListener("keydown", e => { if (e.key === "Backspace" && !F.giv.value && !e.isComposing) { e.preventDefault(); focusField("sur"); } });
 F.yomi.addEventListener("input", e => {
   state.yomiManual = true;
   if (e.isComposing) return;
@@ -643,14 +661,15 @@ async function save(mode) {
   hidePop();
   F.banchi.value = normBanchi(F.banchi.value);
   F.room.value = normRoom(F.room.value);
-  const name = F.name.value.trim().replace(/　+$/, "");
-  if (!name) { toast("氏名が空です"); focusField("name"); return; }
+  const sur = F.sur.value.trim(), giv = F.giv.value.trim();
+  const name = joinName(sur, giv);
+  if (!name) { toast("苗字・名前が空です"); focusField("sur"); return; }
   const b = parseBirth(F.birth.value, baseDate());
   if (b && b.error) { toast("生年月日：" + b.error); focusField("birth"); return; }
   if (F.town.value && !isTown(F.town.value) && !await ask("町名「" + F.town.value + "」は磯子区の町名にありません。このまま登録しますか？")) { focusField("town"); return; }
   const rec = {
-    vote: F.vote.value.trim(), town: F.town.value.trim(), banchi: F.banchi.value, mansion: F.mansion.value.trim(), room: F.room.value,
-    name, yomi: F.yomi.value.trim().replace(/　+$/, ""), birth: b ? b.iso : "", sex: F.sex.value
+    town: F.town.value.trim(), banchi: F.banchi.value, mansion: F.mansion.value.trim(), room: F.room.value,
+    name, sur, giv, yomi: F.yomi.value.trim().replace(/　+$/, ""), birth: b ? b.iso : "", sex: F.sex.value
   };
   if (state.editingId) {
     const r = records.find(x => x.id === state.editingId);
@@ -672,34 +691,36 @@ function resetForm(mode, prev) {
   hidePop();
   state.yomiManual = false; state.sexGuessed = false;
   F.sex.classList.remove("guess");
-  for (const k of ["name", "yomi", "birth", "sex"]) F[k].value = "";
+  for (const k of ["sur", "giv", "yomi", "birth", "sex"]) F[k].value = "";
   $("birthHint").textContent = ""; $("nameHint").textContent = "";
   if (mode === "same" && prev) {
     state.sameHousehold = true;
-    const [s] = splitName(prev.name), [ys] = splitName(prev.yomi || "");
-    if (s) { F.name.value = s + "　"; if (ys) imeMap[s] = imeMap[s] || ys; }
+    const s = prev.sur !== undefined ? prev.sur : splitName(prev.name)[0], [ys] = splitName(prev.yomi || "");
+    if (s) { F.sur.value = s; if (ys) imeMap[s] = imeMap[s] || ys; }
     updateYomi();
-    focusField("name");
+    focusField(s ? "giv" : "sur");
   } else {
     state.sameHousehold = false;
     for (const k of ["banchi", "mansion", "room"]) F[k].value = "";
     $("mansionHint").textContent = "";
-    focusField(F.town.value ? "banchi" : "vote");
+    focusField(F.town.value ? "banchi" : "town");
   }
   updateMode();
 }
 function updateMode() {
   const b = $("modeBadge"), t = $("modeText");
   if (state.editingId) { b.className = "badge edit"; b.textContent = "修正中"; t.textContent = "Enter で上書き保存／Esc で修正をやめる"; }
-  else if (state.sameHousehold) { b.className = "badge same"; b.textContent = "同じ世帯"; t.textContent = "世帯 " + state.hh + " の家族を続けて入力（住所と苗字を引き継ぎ）。別の世帯にするときは Shift+Enter で登録"; }
-  else { b.className = "badge new"; b.textContent = "新しい世帯"; t.textContent = "投票区と町名は前の世帯から引き継ぎます"; }
+  else if (state.sameHousehold) { b.className = "badge same"; b.textContent = "同じ世帯"; t.textContent = "世帯 " + state.hh + " の家族を続けて入力（住所と苗字を引き継ぎ、名前欄から）。別の世帯にするときは Shift+Enter で登録"; }
+  else { b.className = "badge new"; b.textContent = "新しい世帯"; t.textContent = "町名は前の世帯から引き継ぎます"; }
 }
 function editRecord(id) {
   const r = records.find(x => x.id === id); if (!r) return;
   state.editingId = id; state.yomiManual = true;
-  for (const k of ["vote", "town", "banchi", "mansion", "room", "name", "yomi", "sex"]) F[k].value = r[k] || "";
+  for (const k of ["town", "banchi", "mansion", "room", "yomi", "sex"]) F[k].value = r[k] || "";
+  const [rs, rg] = r.sur !== undefined ? [r.sur, r.giv] : splitName(r.name);
+  F.sur.value = rs || ""; F.giv.value = rg || "";
   if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); F.birth.value = toWareki(y, m, d).short; } else F.birth.value = "";
-  birthCheck(); townCheck(); updateMode(); render(); focusField("name");
+  birthCheck(); townCheck(); updateMode(); render(); focusField("sur");
 }
 function cancelEdit() { state.editingId = null; resetForm("new"); render(); }
 async function delRecord(id) {
@@ -712,7 +733,7 @@ async function delRecord(id) {
 function render() {
   const base = baseDate();
   const tb = $("tbody");
-  if (!records.length) tb.innerHTML = '<tr><td colspan="12" class="empty">まだ登録がありません</td></tr>';
+  if (!records.length) tb.innerHTML = '<tr><td colspan="11" class="empty">まだ登録がありません</td></tr>';
   else {
     let alt = false, prevHh = null;
     tb.innerHTML = records.map(r => {
@@ -720,7 +741,7 @@ function render() {
       let bw = "";
       if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); bw = toWareki(y, m, d).text; }
       const cls = (alt ? "alt" : "") + (r.id === state.editingId ? " editing" : "");
-      return '<tr class="' + cls + '"><td>' + esc(r.hh) + "</td><td>" + esc(r.vote) + "</td><td>" + esc(r.town) + "</td><td>" + esc(r.banchi) + "</td><td>" + esc(r.mansion) + "</td><td>" + esc(r.room) +
+      return '<tr class="' + cls + '"><td>' + esc(r.hh) + "</td><td>" + esc(r.town) + "</td><td>" + esc(r.banchi) + "</td><td>" + esc(r.mansion) + "</td><td>" + esc(r.room) +
         "</td><td>" + esc(r.name) + "</td><td>" + esc(r.yomi) + "</td><td>" + esc(bw) + "</td><td>" + esc(ageFromIso(r.birth, base)) + "</td><td>" + esc(r.sex) +
         '</td><td class="act"><button data-e="' + r.id + '">修正</button> <button data-d="' + r.id + '">削除</button></td></tr>';
     }).join("");
@@ -761,7 +782,7 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const today = () => { const d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0"); };
-const REC_HEAD = ["世帯番号", "投票区", "町名", "番地", "マンション名", "部屋番号", "氏名", "よみがな", "生年月日（和暦）", "生年月日（西暦）", "年齢", "性別", "登録日時"];
+const REC_HEAD = ["世帯番号", "町名", "番地", "マンション名", "部屋番号", "苗字", "名前", "よみがな", "生年月日（和暦）", "生年月日（西暦）", "年齢", "性別", "登録日時"];
 function exportRecords() {
   if (!records.length) return toast("名簿が空です");
   const base = baseDate();
@@ -769,7 +790,8 @@ function exportRecords() {
   rows[0][10] = "年齢（" + base.getFullYear() + "/" + (base.getMonth() + 1) + "/" + base.getDate() + "時点）";
   for (const r of records) {
     let bw = ""; if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); bw = toWareki(y, m, d).text; }
-    rows.push([r.hh, r.vote, r.town, asText(r.banchi), r.mansion, asText(r.room), r.name, r.yomi, bw, r.birth ? r.birth.replace(/-/g, "/") : "", ageFromIso(r.birth, base), r.sex, r.created ? new Date(r.created).toLocaleString("ja-JP") : ""]);
+    const [rs, rg] = r.sur !== undefined ? [r.sur, r.giv] : splitName(r.name);
+    rows.push([r.hh, r.town, asText(r.banchi), r.mansion, asText(r.room), rs, rg, r.yomi, bw, r.birth ? r.birth.replace(/-/g, "/") : "", ageFromIso(r.birth, base), r.sex, r.created ? new Date(r.created).toLocaleString("ja-JP") : ""]);
   }
   download("名簿入力_磯子区_" + today() + ".csv", toCsv(rows));
 }
@@ -818,14 +840,19 @@ function exportNames() {
   download("人名辞書_追加分_" + today() + ".csv", toCsv(rows));
 }
 function importRecords(rows) {
-  const h = rows[0] || [];
-  if (h[0] !== "世帯番号" || h[6] !== "氏名") return toast("このツールで書き出した名簿CSVを選んでください");
+  const h = (rows[0] || []).map(x => x.trim());
+  const col = n => h.indexOf(n);
+  const c = { hh: col("世帯番号"), town: col("町名"), banchi: col("番地"), mansion: col("マンション名"), room: col("部屋番号"), name: col("氏名"), sur: col("苗字"), giv: col("名前"), yomi: col("よみがな"), iso: col("生年月日（西暦）"), sex: col("性別") };
+  if (c.hh < 0 || (c.name < 0 && c.sur < 0)) return toast("このツールで書き出した名簿CSVを選んでください");
+  const v = (r, k) => c[k] >= 0 ? (r[c[k]] || "").trim() : "";
   const hhMap = {}; let n = 0;
   for (const r of rows.slice(1)) {
-    if (!r[6]) continue;
-    const old = r[0]; if (!(old in hhMap)) { settings.hh = (settings.hh || 0) + 1; hhMap[old] = settings.hh; }
-    const iso = (r[9] || "").replace(/\//g, "-");
-    const rec = { hh: hhMap[old], vote: r[1], town: r[2], banchi: r[3], mansion: r[4], room: r[5], name: r[6], yomi: r[7], birth: /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : "", sex: r[11] || "",
+    let sur = v(r, "sur"), giv = v(r, "giv");
+    if (c.sur < 0) [sur, giv] = splitName(v(r, "name"));
+    const name = joinName(sur, giv); if (!name) continue;
+    const old = v(r, "hh"); if (!(old in hhMap)) { settings.hh = (settings.hh || 0) + 1; hhMap[old] = settings.hh; }
+    const iso = v(r, "iso").replace(/\//g, "-");
+    const rec = { hh: hhMap[old], town: v(r, "town"), banchi: v(r, "banchi"), mansion: v(r, "mansion"), room: v(r, "room"), name, sur, giv, yomi: v(r, "yomi"), birth: /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : "", sex: v(r, "sex"),
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), created: new Date().toISOString() };
     records.push(rec); learn(rec); n++;
   }
@@ -842,7 +869,7 @@ function refreshDlg() {
 }
 $("btnSet").onclick = () => { refreshDlg(); $("dlg").showModal(); };
 $("dlgClose").onclick = () => $("dlg").close();
-$("dlg").addEventListener("close", () => focusField("name"));
+$("dlg").addEventListener("close", () => focusField("sur"));
 $("baseDate").onchange = () => { settings.baseDate = $("baseDate").value; saveAll(); refreshDlg(); render(); birthCheck(); };
 $("mImp").onclick = () => pickFile("mansion"); $("mExp").onclick = exportMansion;
 $("nImp").onclick = () => pickFile("names"); $("nExp").onclick = exportNames;
@@ -860,8 +887,8 @@ window.addEventListener("resize", hidePop);
 
 /* ===== 開始 ===== */
 const last = records[records.length - 1];
-if (last) { F.vote.value = last.vote || ""; F.town.value = last.town || ""; state.hh = last.hh; }
-render(); updateMode(); focusField(last && last.town ? "banchi" : "vote");
+if (last) { F.town.value = last.town || ""; state.hh = last.hh; }
+render(); updateMode(); focusField(last && last.town ? "banchi" : "town");
 </script>
 </body>
 </html>

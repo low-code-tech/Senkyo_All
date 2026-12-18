@@ -494,6 +494,7 @@ function showView(v){
   $("tHist").classList.toggle("active", v==="hist");
   $("tTown").classList.toggle("active", v==="town");
   if(v==="rec" && recording){ initRecMap(); }
+  syncCompass();                 // 記録の地図を見ているときだけコンパスを受信
   if(v==="hist"){ initHistMap(); loadHist(); }
   if(v==="town"){ loadHist(); }
   resetIdle();
@@ -689,23 +690,39 @@ function stopWatch(){
 /* ---------- 向き（方位）：スマホのコンパスで「今どちらを向いているか」を出す ----------
    - iPhone は最初に「動作と方向」へのアクセス許可が要る（ボタンを押したときに確認が出る）
    - コンパスが使えない端末では、歩いているときのGPSの進行方向で代用する */
-let compassDeg=null, compassAt=0, compassOn=false, compassAsked=false, headingRaf=0;
+let compassDeg=null, compassAt=0, compassOn=false, compassAsked=false, compassGranted=false, headingRaf=0, histLocating=false;
 const headingSubs=new Set();
+/* 省エネ：コンパスのセンサーは毎秒数十回イベントが届くので、「記録中に地図を見ている間」と「履歴の現在地ボタンを押している間」だけ受け取る。
+   省電力（黒画面）中・履歴や町別集計を見ている間・終了後は受信を止める（iPhoneの許可は一度取れば再開に操作は要らない） */
+function compassNeeded(){ return (!!active && curView==="rec" && !dark) || histLocating; }
+function attachCompass(){
+  if(compassOn) return;
+  if("ondeviceorientationabsolute" in window) window.addEventListener("deviceorientationabsolute", onOrient, true);
+  else window.addEventListener("deviceorientation", onOrient, true);
+  compassOn=true;
+}
+function pauseCompass(){
+  if(!compassOn) return;
+  window.removeEventListener("deviceorientationabsolute", onOrient, true);
+  window.removeEventListener("deviceorientation", onOrient, true);
+  compassOn=false; compassDeg=null;
+}
+function syncCompass(){ if(compassGranted && compassNeeded()) attachCompass(); else pauseCompass(); }
 function gpsHeading(p){
   const h=p.coords.heading, sp=p.coords.speed;
   return (h!=null && !isNaN(h) && sp!=null && sp>0.5) ? h : null;   // 止まっているときのGPS方位は当てにならない
 }
 async function startCompass(){
   if(compassOn) return;
+  if(compassGranted){ syncCompass(); return; }
   if(typeof DeviceOrientationEvent==="undefined") return;
   if(typeof DeviceOrientationEvent.requestPermission==="function"){   // iPhone / iPad
     if(compassAsked) return;
     compassAsked=true;
     try{ if(await DeviceOrientationEvent.requestPermission()!=="granted") return; }catch(e){ compassAsked=false; return; }
   }
-  if("ondeviceorientationabsolute" in window) window.addEventListener("deviceorientationabsolute", onOrient, true);
-  else window.addEventListener("deviceorientation", onOrient, true);
-  compassOn=true;
+  compassGranted=true;
+  syncCompass();
 }
 function onOrient(e){
   let h=null;
@@ -783,6 +800,7 @@ function enterDark(){
   updateDark();
   keepAwake();
   ecoGps(true);
+  syncCompass();                 // 黒画面中はコンパスのイベント受信を止める（省エネ）
 }
 function exitDark(){
   if(!dark) return;
@@ -791,6 +809,7 @@ function exitDark(){
   ecoGps(false);
   keepAwake();
   if(curView==="rec") initRecMap();
+  syncCompass();                 // 画面に戻ったらコンパスを再開
   drawRec(); updateClock();
   resetIdle();
 }
@@ -890,7 +909,7 @@ document.addEventListener("visibilitychange", ()=>{
     onResume();                  // 画面に戻ったら位置を取り直してすぐ1点記録
   }
 });
-document.addEventListener("click", ()=>{ if(active){ primeVideo(); keepAwake(); if(!compassOn) startCompass(); } });   // 再開後は最初のタップで方位を有効に
+document.addEventListener("click", ()=>{ if(active){ primeVideo(); keepAwake(); if(!compassGranted) startCompass(); } });   // 再開後は最初のタップで方位の許可を取る
 document.addEventListener("touchend", ()=>{ if(active){ primeVideo(); } }, {passive:true});
 
 /* ---------- スリープ検知と復帰処理 ----------
@@ -1156,6 +1175,7 @@ function endTracking(){
   startWatch();                       // 開始前画面の位置情報表示のため常時監視に戻す
   releaseAwake();
   active=null; points=[]; saveActive();
+  syncCompass();                      // 終了後はコンパスを止める
   route=null; routeNextIdx=null; routeLastDone=null; routeSkipped=new Set();
   if(routeLayer) routeLayer.clearLayers();
   $("routePanel").style.display="none";
@@ -1314,13 +1334,14 @@ function addLocateControl(m){
     wid=null;
     if(dot){ m.removeLayer(dot); m.removeLayer(ring); dot=ring=null; }
     headingSubs.delete(sub); fix=null;
+    histLocating=false; syncCompass();
     btn.classList.remove("on","wait"); btn.setAttribute("aria-pressed","false"); btn.title="現在地を表示";
   }
   function toggle(){
     if(wid!=null){ stop(); return; }                       // 表示中にもう一度押すと消す
     if(!navigator.geolocation){ toast("この端末は位置情報に対応していません", true); return; }
     centered=false; btn.classList.add("wait");
-    startCompass(); headingSubs.add(sub);
+    histLocating=true; startCompass(); headingSubs.add(sub);
     wid=navigator.geolocation.watchPosition(p=>{
       const ll=[p.coords.latitude, p.coords.longitude], acc=Math.min(p.coords.accuracy||30, 2000);
       fix={heading:gpsHeading(p), t:Date.now()};

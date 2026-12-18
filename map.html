@@ -157,6 +157,18 @@ const $=id=>document.getElementById(id);
 const sb=(p,o={})=>fetch(SUPABASE_URL+p,{...o,headers:{
   "apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+SUPABASE_ANON_KEY,...(o.headers||{})}});
 const pubUrl=p=>`${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${p}`;
+/* Supabase は1回の問い合わせで最大1000行しか返さないため、1000行ずつ最後まで読み切る */
+async function sbAll(path, pageSize=1000, maxRows=100000){
+  const out=[];
+  for(let from=0; from<maxRows; from+=pageSize){
+    const r=await sb(path,{headers:{"Range-Unit":"items","Range":`${from}-${from+pageSize-1}`}});
+    if(!r.ok && r.status!==206) throw new Error(await r.text());
+    const rows=await r.json();
+    out.push(...rows);
+    if(rows.length<pageSize) break;
+  }
+  return out;
+}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 /* ---------- パスコード ---------- */
@@ -320,15 +332,13 @@ function primaryColor(r){
 let rows=[], meiboMap={}, didFit=false;
 async function reload(){
   try{
-    const res=await sb(`/rest/v1/${TABLE}?select=*&order=created_at.desc&limit=1000`);
-    if(!res.ok) throw new Error(await res.text());
-    rows=await res.json();
+    rows=await sbAll(`/rest/v1/${TABLE}?select=*&order=created_at.desc,id.desc`);
     try{
       const cols=["poster_id","氏名","会社団体","役職","住所"].map(encodeURIComponent).join(",");
-      const mres=await sb(`/rest/v1/meibo?select=${cols}&limit=3000`);
-      if(mres.ok){
+      const mrows=await sbAll(`/rest/v1/meibo?select=${cols}&order=poster_id.asc`);
+      {
         meiboMap={};
-        (await mres.json()).forEach(m=>{
+        mrows.forEach(m=>{
           const t=[m.氏名,m.会社団体,m.役職,m.住所].filter(Boolean).join(" ");
           if(m.poster_id) meiboMap[m.poster_id]=((meiboMap[m.poster_id]||"")+" "+t).trim();
         });

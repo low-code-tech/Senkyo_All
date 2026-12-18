@@ -428,6 +428,20 @@ async function api(path, opt={}){
   if(!tx) return null;
   try{ return JSON.parse(tx); }catch(e){ return null; }
 }
+/* Supabase は1回の問い合わせで最大1000行しか返さない（URLの limit を大きくしても1000で切られる）。
+   地点のように1000行を超えるデータは、1000行ずつ最後まで読み切る */
+async function apiAll(path, pageSize=1000, maxRows=200000){
+  const out=[];
+  for(let from=0; from<maxRows; from+=pageSize){
+    const r = await sb(path, {headers:{"Range-Unit":"items", "Range":`${from}-${from+pageSize-1}`}});
+    const tx = await r.text().catch(()=> "");
+    if(!r.ok && r.status!==206) throw new Error(`${r.status} ${tx.slice(0,160)}`);
+    let rows=[]; try{ rows=JSON.parse(tx)||[]; }catch(e){ rows=[]; }
+    out.push(...rows);
+    if(rows.length < pageSize) break;
+  }
+  return out;
+}
 const JSONH = {"Content-Type":"application/json","Prefer":"return=minimal"};
 const JSONR = {"Content-Type":"application/json","Prefer":"return=representation"};
 const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1097,7 +1111,7 @@ async function finishRec(){
     /* 通った町はサーバーに保存された全地点から集計（再読み込み・通信断があっても漏れないように） */
     let towns=uniqTowns(points);
     try{
-      const all=await api(`/rest/v1/flyer_points?select=town&log_id=eq.${active.logId}&order=ts.asc&limit=10000`) || [];
+      const all=await apiAll(`/rest/v1/flyer_points?select=town&log_id=eq.${active.logId}&order=ts.asc`);
       if(all.length) towns=uniqTowns(all);
     }catch(e){ /* 取れなければ端末側の地点で集計 */ }
     const ended=new Date();
@@ -1154,7 +1168,7 @@ async function reloadActivePoints(){
   if(!active) return;
   const id=active.logId;
   try{
-    const srv = await api(`/rest/v1/flyer_points?select=ts,lat,lng,town,address&log_id=eq.${id}&order=ts.asc&limit=5000`) || [];
+    const srv = await apiAll(`/rest/v1/flyer_points?select=ts,lat,lng,town,address&log_id=eq.${id}&order=ts.asc`);
     if(!active || active.logId!==id) return;
     const pend = getPending().filter(p=>p.log_id===id);
     const byTs = new Map();                       // 同じ時刻の地点は1つにまとめる
@@ -1258,7 +1272,7 @@ async function loadHist(){
       const ids=histLogs.map(l=>l.id);
       for(let i=0;i<ids.length;i+=100){
         const chunk=ids.slice(i,i+100);
-        const pts=await api(`/rest/v1/flyer_points?select=log_id,ts,lat,lng,town,address&log_id=in.(${chunk.join(",")})&order=ts.asc&limit=50000`) || [];
+        const pts=await apiAll(`/rest/v1/flyer_points?select=log_id,ts,lat,lng,town,address&log_id=in.(${chunk.join(",")})&order=log_id.asc,ts.asc`);
         histPts.push(...pts);
       }
       histLoaded=true;

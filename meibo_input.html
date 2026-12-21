@@ -846,13 +846,20 @@ function fullRecords() {
   for (const r of sorted) { const h = head[r.hh] = head[r.hh] || {}; for (const k of ADDR) if (!h[k] && r[k]) h[k] = r[k]; }
   return sorted.map(r => { const o = Object.assign({}, r); for (const k of ADDR) if (!o[k]) o[k] = head[r.hh][k] || ""; return o; });
 }
+// 一覧の並び：直近に入力した人が一番上。世帯はまとめたまま、最後に人を足した世帯ほど上に出す
+function newestFirst(list) {
+  const pos = new Map(records.map((r, i) => [r.id, i]));
+  const last = {};
+  for (const r of list) last[r.hh] = Math.max(last[r.hh] ?? -1, pos.get(r.id) ?? -1);
+  return list.slice().sort((a, b) => (last[b.hh] - last[a.hh]) || (a.hh !== b.hh ? b.hh - a.hh : (pos.get(b.id) ?? -1) - (pos.get(a.id) ?? -1)));
+}
 function render() {
   const base = baseDate();
   const tb = $("tbody");
   if (!records.length) tb.innerHTML = '<tr><td colspan="12" class="empty">まだ登録がありません</td></tr>';
   else {
     let alt = false, prevHh = null, prev = null;
-    tb.innerHTML = fullRecords().map(r => {
+    tb.innerHTML = newestFirst(fullRecords()).map(r => {
       const same = r.hh === prevHh && ADDR.every(k => r[k] === prev[k]);
       if (r.hh !== prevHh) { alt = !alt; prevHh = r.hh; }
       prev = r;
@@ -864,7 +871,7 @@ function render() {
         "</td><td>" + esc(r.name) + "</td><td>" + esc(r.yomi) + "</td><td>" + esc(bw) + "</td><td>" + esc(ageFromIso(r.birth, base)) + "</td><td>" + esc(r.sex) + "</td><td>" + esc(r.by || "") +
         '</td><td class="act"><button data-e="' + r.id + '">修正</button> <button data-d="' + r.id + '">削除</button></td></tr>';
     }).join("");
-    const w = $("tblWrap"); if (!state.editingId) w.scrollTop = w.scrollHeight;
+    const w = $("tblWrap"); if (!state.editingId) w.scrollTop = 0;
   }
   const hhs = new Set(records.map(r => r.hh)).size;
   $("stat").textContent = "登録 " + records.length + " 人／" + hhs + " 世帯";

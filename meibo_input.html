@@ -41,6 +41,9 @@ td.dup{color:#b3bac5}
 .enterGuide kbd{font-size:13px;font-weight:700;padding:1px 7px}
 #birthHint{white-space:nowrap}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--sub);position:relative}
+label.f select{font:inherit;font-size:17px;padding:7px 6px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:#fff;width:100%;height:43px;cursor:pointer}
+label.f select:focus{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}
+label.f select.guess{color:#8a94a3}
 label.f input{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:#fff;width:100%}
 label.f input:focus{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}
 label.f input.bad{border-color:var(--warn);background:#fff7f3}
@@ -105,7 +108,7 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
       <label class="f">名前<input id="giv" autocomplete="off" placeholder="例：hide"></label>
       <label class="f">よみがな（自動）<input id="yomi" autocomplete="off" tabindex="-1"></label>
       <label class="f">生年月日<input id="birth" autocomplete="off" placeholder="例：s320430"><span class="hint" id="birthHint"></span></label>
-      <label class="f">性別<input id="sex" autocomplete="off" placeholder="1 / 2"></label>
+      <label class="f">性別<select id="sex"><option value="">－</option><option value="男">男</option><option value="女">女</option></select></label>
       <div class="enterGuide">
         <div><kbd>Enter</kbd>　同じ世帯の次の人</div>
         <div>新しい世帯に変わる時は<kbd>Shift</kbd>+<kbd>Enter</kbd></div>
@@ -376,9 +379,25 @@ function uniqueReading(kind, k) {
   return ys && ys.size === 1 ? [...ys][0] : null;
 }
 function guessSex(k, y) {
-  const ss = new Set(nameList("giv").filter(c => c.k === k && (!y || c.y === y)).map(c => c.s));
-  if (ss.size === 1) { const s = [...ss][0]; if (s === "m") return "男"; if (s === "f") return "女"; }
+  if (!k) return "";
+  // ① 辞書（学習分を含む）で男女が一つに決まる名前
+  const ss = new Set(nameList("giv").filter(c => (c.k === k || (isKana(k) && c.y === kata2hira(k))) && (!y || c.y === y)).map(c => c.s).filter(x => x === "m" || x === "f"));
+  if (ss.size === 1) return [...ss][0] === "m" ? "男" : "女";
+  if (ss.size > 1) return "";
+  // ② 辞書にない名前は、名前の終わりの字で推定
+  if (/(子|美|江|代|枝|恵|香|奈|菜|乃|絵|世|里|花)$/.test(k)) return "女";
+  if (/(郎|夫|雄|男|介|助|輔|太|彦|也|哉|治|司|蔵|造|吉|衛|之|樹|人|平|昭|朗|雅|勲|勇|博|茂|清|進|実|豊)$/.test(k)) return "男";
+  const yy = kata2hira(y || (isKana(k) ? k : ""));
+  if (/(ろう|すけ|のすけ|ひこ|お|へい|じ|た|ぞう|きち)$/.test(yy)) return "男";
+  if (/(こ|み|え|よ|な|か|の|り)$/.test(yy)) return "女";
   return "";
+}
+// 名前が変わるたびに性別を推定（手で選んだ性別は上書きしない）
+function autoSex() {
+  if (F.sex.value && !state.sexGuessed) return;
+  const g = stripRoma(F.giv.value), yg = splitName(F.yomi.value)[1] || "";
+  const sx = guessSex(g, yg);
+  F.sex.value = sx; state.sexGuessed = !!sx; F.sex.classList.toggle("guess", !!sx);
 }
 
 /* ===== 画面 ===== */
@@ -609,7 +628,7 @@ function acceptName(kind, c) {
   nameField(kind).value = c.k; updateYomi();
   if (kind === "sur") focusField("giv");
   else {
-    if (!F.sex.value) { const g = c.s === "m" ? "男" : c.s === "f" ? "女" : ""; if (g) { F.sex.value = g; F.sex.classList.add("guess"); state.sexGuessed = true; } }
+    if (!F.sex.value || state.sexGuessed) { const g = c.s === "m" ? "男" : c.s === "f" ? "女" : guessSex(c.k, c.y); F.sex.value = g; state.sexGuessed = !!g; F.sex.classList.toggle("guess", !!g); }
     focusField("birth");
   }
 }
@@ -624,13 +643,13 @@ for (const kind of ["sur", "giv"]) {
       liveRomaji(el);
       if (!F.sur.value && !F.giv.value) state.yomiManual = false;
     }
-    updateYomi(); namePop(kind);
+    updateYomi(); if (kind === "giv") autoSex(); namePop(kind);
   });
   el.addEventListener("compositionupdate", e => { if (e.data && isKana(e.data)) lastKana = kata2hira(e.data); });
   el.addEventListener("compositionend", e => {
     const d = e.data || "";
     if (d && !isKana(d) && lastKana) imeMap[d] = lastKana;
-    lastKana = ""; updateYomi(); namePop(kind);
+    lastKana = ""; updateYomi(); if (kind === "giv") autoSex(); namePop(kind);
   });
   el.addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== el && pop.owner === el) hidePop(); }, 0); });
 }
@@ -674,8 +693,7 @@ F.sex.addEventListener("keydown", e => {
   const s = e.key.length === 1 ? sexOf(e.key) : null;
   if (s) { e.preventDefault(); F.sex.value = s; F.sex.classList.remove("guess"); state.sexGuessed = false; }
 });
-F.sex.addEventListener("input", e => { if (e.isComposing) return; const s = sexOf(F.sex.value); F.sex.classList.remove("guess"); state.sexGuessed = false; if (s) F.sex.value = s; });
-F.sex.addEventListener("compositionend", () => { const s = sexOf(F.sex.value); if (s) F.sex.value = s; });
+F.sex.addEventListener("change", () => { F.sex.classList.remove("guess"); state.sexGuessed = false; });
 
 /* --- キー操作（共通） --- */
 for (const key of ORDER) {

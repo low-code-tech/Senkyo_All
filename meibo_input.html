@@ -82,6 +82,19 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
 .opts{display:flex;flex-direction:column;gap:8px;font-size:14px}
 .opts label{display:flex;gap:8px;align-items:flex-start;cursor:pointer;line-height:1.5}
 .opts input{margin-top:4px}
+.whoTbl th.n,.whoTbl td.n{text-align:right;width:5em}
+.whoTbl tr.total td{font-weight:700;border-top:2px solid var(--line)}
+.whoTbl td{font-size:15px}
+.rv{max-width:1280px;margin:0 auto;padding:14px 18px 40px}
+.rvTop{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.rvTop h2{margin:0;font-size:20px}
+.rvHead{font-size:20px;font-weight:700;margin:12px 0 8px}
+.whoTbl{max-width:760px}
+.whoTbl tbody tr{cursor:pointer}
+.whoTbl tbody tr.sel td{background:var(--acc-soft)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:3px 6px 3px 12px;background:#fff;font-size:14px}
+.chip button{padding:0 7px;border-radius:99px;font-size:12px}
+@media print{header,.noPrint,#rvBack,.rv .row button,.rv .row label{display:none!important}.card{border:0}.tbl{max-height:none;overflow:visible}body{background:#fff}}
 .towns{font-size:12px;color:var(--sub);line-height:1.8}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1c2430;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:.94}
@@ -92,8 +105,9 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
 <header>
   <h1>名簿入力支援 <span style="font-weight:400;color:var(--sub);font-size:13px">横浜市磯子区</span></h1>
   <span class="stat" id="stat"></span>
-  <label class="who">入力者<input id="who" autocomplete="off" placeholder="名前を入力"></label>
+  <label class="who">入力者<input id="who" autocomplete="off" placeholder="名前を選ぶ／入力" list="whoList"><datalist id="whoList"></datalist></label>
   <span class="sp"></span>
+  <button id="btnWho">入力者別一覧</button>
   <button id="btnCsv">CSV出力</button>
   <button id="btnSet">辞書・設定</button>
 </header>
@@ -136,6 +150,40 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
     </table></div>
   </section>
 </main>
+
+<section id="reportView" style="display:none">
+  <div class="rv">
+    <div class="rvTop">
+      <h2>入力者別一覧</h2>
+      <span class="sp" style="flex:1"></span>
+      <button id="rvBack" class="pri">入力画面へ戻る</button>
+    </div>
+    <div class="card">
+      <div class="row">
+        <label>作業日 <input type="date" id="whoDate"></label>
+        <button id="whoToday">今日</button>
+        <label><input type="checkbox" id="whoAll"> すべての日</label>
+        <span class="sp" style="flex:1"></span>
+        <button id="whoCopy">報告用にコピー</button>
+        <button id="whoPrint">印刷</button>
+      </div>
+      <div id="whoHead" class="rvHead"></div>
+      <table class="whoTbl"><thead><tr><th>入力者</th><th class="n" id="whoDayTh">この日</th><th class="n">累計</th><th>この日の最初〜最後</th></tr></thead><tbody id="whoBody"></tbody></table>
+      <textarea id="whoText" readonly style="position:absolute;left:-9999px"></textarea>
+      <p class="note">行を押すと、その人が入力した名簿を下に表示します。このパソコンに入っている名簿の件数です（ほかのパソコンの分は名簿CSVを取り込むと合わせて数えます）。</p>
+    </div>
+    <div class="card">
+      <h3 id="detTitle" style="margin:0 0 8px;font-size:16px"></h3>
+      <div class="tbl"><table><thead><tr><th>登録日時</th><th>住所</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th></tr></thead><tbody id="detBody"></tbody></table></div>
+    </div>
+    <div class="card noPrint">
+      <h3 style="margin:0 0 6px;font-size:16px">入力者の登録</h3>
+      <p class="note" style="margin-top:0">ここに登録した名前は、入力画面の右上「入力者」で選べます（表記ゆれで件数が分かれないように）。登録した人は件数が0件でも一覧に出ます。</p>
+      <div id="rosterList" class="row" style="margin:8px 0"></div>
+      <div class="row"><input id="rosterNew" placeholder="名前を追加" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px"><button id="rosterAdd">追加</button></div>
+    </div>
+  </div>
+</section>
 
 <div id="pop"></div>
 <div id="toast"></div>
@@ -992,7 +1040,7 @@ function render() {
     const w = $("tblWrap"); if (!state.editingId) w.scrollTop = 0;
   }
   const hhs = new Set(records.map(r => r.hh)).size;
-  $("stat").textContent = "登録 " + records.length + " 人／" + hhs + " 世帯";
+  $("stat").textContent = single() ? "登録 " + records.length + " 人" : "登録 " + records.length + " 人／" + hhs + " 世帯";
 }
 $("tbody").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -1089,7 +1137,7 @@ function exportNames() {
 async function importRecords(rows) {
   const h = (rows[0] || []).map(x => x.trim());
   const col = n => h.indexOf(n);
-  const c = { hh: col("世帯番号"), town: col("町名"), banchi: col("番地"), mansion: col("マンション名"), room: col("部屋番号"), name: col("氏名"), sur: col("苗字"), giv: col("名前"), yomi: col("よみがな"), iso: col("生年月日（西暦）"), sex: col("性別"), by: col("入力者") };
+  const c = { hh: col("世帯番号"), town: col("町名"), banchi: col("番地"), mansion: col("マンション名"), room: col("部屋番号"), name: col("氏名"), sur: col("苗字"), giv: col("名前"), yomi: col("よみがな"), iso: col("生年月日（西暦）"), sex: col("性別"), by: col("入力者"), created: col("登録日時") };
   if (c.hh < 0 || (c.name < 0 && c.sur < 0)) return toast("このツールで書き出した名簿CSVを選んでください");
   const v = (r, k) => c[k] >= 0 ? (r[c[k]] || "").trim() : "";
   const items = [];
@@ -1100,6 +1148,9 @@ async function importRecords(rows) {
     const iso = v(r, "iso").replace(/\//g, "-");
     items.push({ old: v(r, "hh"), rec: { town: v(r, "town"), banchi: v(r, "banchi"), mansion: v(r, "mansion"), room: v(r, "room"), name, sur, giv, yomi: v(r, "yomi"), birth: /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : "", sex: v(r, "sex"), by: v(r, "by") } });
     const last = items[items.length - 1].rec; Object.assign(last, normAddr(last));
+    // 元のパソコンで登録した日時（「2026/12/22 15:05:39」）を引き継ぐ
+    const cd = new Date(v(r, "created").replace(/-/g, "/"));
+    items[items.length - 1].created = isNaN(cd) ? "" : cd.toISOString();
   }
   // すでに登録済みの人（別のパソコンで同じ人を入れた場合など）
   const dups = items.filter(it => findDuplicate(it.rec.name, it.rec.birth, it.rec.town, it.rec.banchi, null));
@@ -1114,7 +1165,7 @@ async function importRecords(rows) {
     const key = single() ? Symbol() : it.old;
     if (!(key in hhMap)) { settings.hh = (settings.hh || 0) + 1; hhMap[key] = settings.hh; }
     it.old = key;
-    const rec = Object.assign(it.rec, { hh: hhMap[it.old], id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), created: new Date().toISOString() });
+    const rec = Object.assign(it.rec, { hh: hhMap[it.old], id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), created: it.created || new Date().toISOString() });
     records.push(rec); learn(rec); n++;
   }
   saveAll(); render(); refreshDlg(); toast("名簿 " + n + " 人を追加しました" + (sk ? "（重複 " + sk + " 人はスキップ）" : ""));
@@ -1136,6 +1187,101 @@ $("mImp").onclick = () => pickFile("mansion"); $("mExp").onclick = exportMansion
 $("nImp").onclick = () => pickFile("names"); $("nExp").onclick = exportNames;
 $("rImp").onclick = () => pickFile("records"); $("rExp").onclick = exportRecords;
 $("btnCsv").onclick = exportRecords;
+// ===== 入力者別一覧（別画面） =====
+const ymdLocal = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+// 入力者の登録（初期値：この3名）
+const DEFAULT_ROSTER = ["sano hidefumi", "sano mako", "sano yoko"];
+const roster = () => Array.isArray(settings.roster) ? settings.roster : DEFAULT_ROSTER.slice();
+const nameKeyWho = v => nfkc(v || "").trim().replace(/\s+/g, " ").toLowerCase();
+function refreshRoster() {
+  $("whoList").innerHTML = roster().map(n => '<option value="' + esc(n) + '">').join("");
+  $("rosterList").innerHTML = roster().length ? roster().map((n, i) => '<span class="chip">' + esc(n) + ' <button data-rm="' + i + '" title="登録から外す">×</button></span>').join("") : '<span class="note">まだ登録がありません</span>';
+}
+$("rosterList").addEventListener("click", e => {
+  const b = e.target.closest("button[data-rm]"); if (!b) return;
+  const r = roster(); r.splice(+b.dataset.rm, 1); settings.roster = r; saveAll(); refreshRoster(); renderWho();
+});
+function addRoster() {
+  const v = $("rosterNew").value.trim().replace(/\s+/g, " "); if (!v) return;
+  const r = roster(); if (!r.some(n => nameKeyWho(n) === nameKeyWho(v))) r.push(v);
+  settings.roster = r; saveAll(); $("rosterNew").value = ""; refreshRoster(); renderWho();
+}
+$("rosterAdd").onclick = addRoster;
+$("rosterNew").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); addRoster(); } });
+
+let whoSel = null;   // 明細を出す入力者
+const inDay = (r, day) => { if (!r.created) return false; const d = new Date(r.created); return !isNaN(d) && ymdLocal(d) === day; };
+const whoOf = r => (r.by || "").trim() || "（入力者なし）";
+function whoStats(day, all) {
+  const m = new Map();
+  // 登録した入力者は0件でも出す
+  for (const n of roster()) m.set(nameKeyWho(n), { who: n, n: 0, day: 0, first: "", last: "" });
+  for (const r of records) {
+    const k = nameKeyWho(whoOf(r));
+    const o = m.get(k) || { who: whoOf(r), n: 0, day: 0, first: "", last: "" };
+    o.n++;
+    if (all || inDay(r, day)) {
+      o.day++;
+      if (r.created) { if (!o.first || r.created < o.first) o.first = r.created; if (r.created > o.last) o.last = r.created; }
+    }
+    m.set(k, o);
+  }
+  return [...m.values()].sort((a, b) => b.day - a.day || b.n - a.n || a.who.localeCompare(b.who, "ja"));
+}
+function renderWho() {
+  if (!$("whoDate").value) $("whoDate").value = ymdLocal(new Date());
+  const all = $("whoAll").checked, day = $("whoDate").value;
+  const [y, mo, d] = day.split("-").map(Number);
+  const label = all ? "すべての日" : mo + "/" + d;
+  const list = whoStats(day, all);
+  const tm = iso => iso ? new Date(iso).toLocaleString("ja-JP", all ? { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" }) : "";
+  const tot = list.reduce((a, o) => ({ n: a.n + o.n, day: a.day + o.day }), { n: 0, day: 0 });
+  $("whoDate").disabled = all;
+  $("whoDayTh").textContent = all ? "件数" : label;
+  $("whoHead").textContent = (all ? "全期間" : day === ymdLocal(new Date()) ? "本日（" + label + "）" : y + "年" + label) + "の登録：" + tot.day + " 件";
+  $("whoBody").innerHTML = list.map(o => '<tr data-who="' + esc(o.who) + '" class="' + (whoSel !== null && nameKeyWho(whoSel) === nameKeyWho(o.who) ? "sel" : "") + '"' + (o.day ? "" : ' style="color:#9aa4b1"') + "><td>" + esc(o.who) + '</td><td class="n"><b>' + o.day + '</b></td><td class="n">' + o.n + "</td><td>" + (o.day ? esc(tm(o.first) + "〜" + tm(o.last)) : "") + "</td></tr>").join("") +
+    '<tr class="total" data-who=""><td>合計</td><td class="n">' + tot.day + '</td><td class="n">' + tot.n + "</td><td></td></tr>";
+  $("whoText").value = label + " 名簿入力 件数\n" + list.map(o => o.who + "　" + o.day + "件").join("\n") + "\n合計　" + tot.day + "件";
+  renderDetail(day, all);
+}
+function renderDetail(day, all) {
+  const base = baseDate();
+  const sel = whoSel === null || whoSel === "" ? null : nameKeyWho(whoSel);
+  const list = records.filter(r => (all || inDay(r, day)) && (sel === null || nameKeyWho(whoOf(r)) === sel))
+    .slice().sort((a, b) => (b.created || "").localeCompare(a.created || ""));
+  $("detTitle").textContent = (sel === null ? "全員" : whoSel) + " が入力した名簿（" + list.length + " 件）";
+  $("detBody").innerHTML = list.length ? list.map(r => {
+    let bw = ""; if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); bw = toWareki(y, m, d).text; }
+    const t = r.created ? new Date(r.created).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+    return "<tr><td>" + esc(t) + "</td><td>" + esc(addrText(r)) + "</td><td>" + esc(r.name) + "</td><td>" + esc(r.yomi) + "</td><td>" + esc(bw) + "</td><td>" + esc(ageFromIso(r.birth, base)) + "</td><td>" + esc(r.sex) + "</td></tr>";
+  }).join("") : '<tr><td colspan="7" class="empty">この期間の登録はありません</td></tr>';
+}
+$("whoBody").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-who]"); if (!tr) return;
+  const w = tr.dataset.who;
+  whoSel = (w === "" || (whoSel !== null && nameKeyWho(whoSel) === nameKeyWho(w))) ? null : w;   // もう一度押すと全員に戻る
+  renderWho();
+});
+function showView(report) {
+  document.querySelector("main").style.display = report ? "none" : "";
+  $("reportView").style.display = report ? "" : "none";
+  $("btnWho").style.display = report ? "none" : "";
+  hidePop();
+  if (report) { refreshRoster(); renderWho(); window.scrollTo(0, 0); } else focusField(F.town.value ? "banchi" : "town");
+}
+$("whoDate").addEventListener("change", renderWho);
+$("whoAll").addEventListener("change", renderWho);
+$("whoToday").onclick = () => { $("whoAll").checked = false; $("whoDate").value = ymdLocal(new Date()); renderWho(); };
+$("whoCopy").onclick = async () => {
+  const t = $("whoText").value;
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { const ta = $("whoText"); ta.select(); document.execCommand("copy"); }
+  toast("件数をコピーしました（LINE などに貼り付けできます）");
+};
+$("whoPrint").onclick = () => window.print();
+$("btnWho").onclick = () => showView(true);
+$("rvBack").onclick = () => showView(false);
+refreshRoster();
 $("rClear").onclick = async () => {
   if (!records.length) return;
   if (!await ask("名簿 " + records.length + " 人分をすべて削除します。先に CSV を書き出しましたか？")) return;

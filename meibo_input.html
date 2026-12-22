@@ -157,6 +157,37 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
   </section>
 </main>
 
+<section id="adminView" style="display:none">
+  <div class="rv">
+    <div class="rvTop">
+      <h2>全体の名簿（管理者）</h2>
+      <span class="sp" style="flex:1"></span>
+      <button id="admBackWho">入力者別一覧へ</button>
+      <button id="admBack" class="pri">入力画面へ戻る</button>
+    </div>
+    <div class="card noPrint">
+      <div class="row">
+        <label>管理者パスコード <input id="adminKey" type="password" autocomplete="off" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;width:14em"></label>
+        <button id="adminLoad" class="pri">表示</button>
+        <span id="adminMsg" class="note"></span>
+      </div>
+      <p class="note">クラウドに集まった全員分の名簿を表示します。管理者パスコードはこのパソコンに保存しません。この画面を離れると、表示した名簿もこのパソコンから消えます（必要なときは CSV で書き出してください）。</p>
+    </div>
+    <div class="card" id="adminCard" style="display:none">
+      <div class="row noPrint" style="margin-bottom:8px">
+        <label>入力者 <select id="admWho"></select></label>
+        <label>町名 <select id="admTown"></select></label>
+        <input id="admQ" placeholder="氏名・よみ・住所で絞り込み" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;width:16em">
+        <span class="sp" style="flex:1"></span>
+        <button id="admCsv">CSV書き出し</button>
+        <button id="admPrint">印刷</button>
+      </div>
+      <div id="admHead" class="rvHead" style="font-size:18px"></div>
+      <div class="tbl" style="max-height:none"><table><thead><tr><th>住所</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th>入力者</th><th>登録日時</th></tr></thead><tbody id="admBody"></tbody></table></div>
+    </div>
+  </div>
+</section>
+
 <section id="reportView" style="display:none">
   <div class="rv">
     <div class="rvTop">
@@ -183,7 +214,7 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
       <div class="tbl"><table><thead><tr><th>登録日時</th><th>住所</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th></tr></thead><tbody id="detBody"></tbody></table></div>
     </div>
     <div class="card" id="cloudCard">
-      <div class="row" style="margin-bottom:6px"><h3 style="margin:0;font-size:16px">クラウド全体（全員・全パソコン）</h3><span class="sp" style="flex:1"></span><button id="cloudFetch">クラウドの件数を取得</button></div>
+      <div class="row" style="margin-bottom:6px"><h3 style="margin:0;font-size:16px">クラウド全体（全員・全パソコン）</h3><span class="sp" style="flex:1"></span><button id="cloudFetch">クラウドの件数を取得</button><button id="btnAdmin">全体の名簿（管理者）</button></div>
       <div id="cloudHead" class="rvHead" style="font-size:18px"></div>
       <table class="whoTbl"><thead><tr><th>入力者</th><th class="n" id="cloudDayTh">この日</th><th class="n">累計</th><th>最後に届いた日時</th></tr></thead><tbody id="cloudBody"></tbody></table>
       <p class="note">各パソコンから送られてきた分の件数です（氏名や住所はクラウドから取り寄せません）。まだ送信していない分は入りません。</p>
@@ -1107,17 +1138,20 @@ const REC_HEAD = ["世帯番号", "町名", "番地", "マンション名", "部
 function exportRecords() {
   if (!records.length) return toast("名簿が空です");
   if (!requireWho()) return;
+  // 入力者名と日時をファイル名に入れて、ほかのパソコンのファイルを上書きしないようにする
+  download("名簿入力_磯子区_" + fileSafe(whoName()) + "_" + stamp() + ".csv", toCsv(csvRows(fullRecords())));
+}
+function csvRows(list) {
   const base = baseDate();
   const rows = [REC_HEAD.slice()];
   rows[0][11] = "年齢（" + base.getFullYear() + "/" + (base.getMonth() + 1) + "/" + base.getDate() + "時点）";
-  for (const r of fullRecords()) {
+  for (const r of list) {
     let bw = ""; if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); bw = toWareki(y, m, d).text; }
     const [rs, rg] = r.sur !== undefined ? [r.sur, r.giv] : splitName(r.name);
     const ac = addrCols(r);
     rows.push([r.hh, r.town, asText(ac.banchi), ac.mansion, asText(ac.room), addrText(r), rs, rg, r.yomi, bw, r.birth ? r.birth.replace(/-/g, "/") : "", ageFromIso(r.birth, base), r.sex, r.created ? new Date(r.created).toLocaleString("ja-JP") : "", r.by || "", r.id]);
   }
-  // 入力者名と日時をファイル名に入れて、ほかのパソコンのファイルを上書きしないようにする
-  download("名簿入力_磯子区_" + fileSafe(whoName()) + "_" + stamp() + ".csv", toCsv(rows));
+  return rows;
 }
 let fileMode = null;
 function pickFile(mode) { fileMode = mode; $("file").value = ""; $("file").click(); }
@@ -1225,7 +1259,12 @@ $("btnCsv").onclick = exportRecords;
 // ===== 入力者別一覧（別画面） =====
 const ymdLocal = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 // 入力者の登録（初期値：この3名）
-const DEFAULT_ROSTER = ["sano hidefumi", "sano mako", "sano yoko"];
+const DEFAULT_ROSTER = ["sano hidefumi", "sano mako", "sano yoko", "yoko"];
+// 以前の版で入力者の登録を変えていたパソコンにも yoko を足す
+if (settings.rosterVer !== 2) {
+  if (Array.isArray(settings.roster) && !settings.roster.some(n => n.trim().toLowerCase() === "yoko")) settings.roster.push("yoko");
+  settings.rosterVer = 2; saveAll();
+}
 const roster = () => Array.isArray(settings.roster) ? settings.roster : DEFAULT_ROSTER.slice();
 const nameKeyWho = v => nfkc(v || "").trim().replace(/\s+/g, " ").toLowerCase();
 function refreshRoster() {
@@ -1297,11 +1336,14 @@ $("whoBody").addEventListener("click", e => {
   whoSel = (w === "" || (whoSel !== null && nameKeyWho(whoSel) === nameKeyWho(w))) ? null : w;   // もう一度押すと全員に戻る
   renderWho();
 });
-function showView(report) {
-  document.querySelector("main").style.display = report ? "none" : "";
-  $("reportView").style.display = report ? "" : "none";
-  $("btnWho").style.display = report ? "none" : "";
+function showView(report, admin) {
+  if (!admin) adminClear();   // 管理者画面を離れたら、表示した名簿を消す
+  document.querySelector("main").style.display = report || admin ? "none" : "";
+  $("reportView").style.display = report && !admin ? "" : "none";
+  $("adminView").style.display = admin ? "" : "none";
+  $("btnWho").style.display = report || admin ? "none" : "";
   hidePop();
+  if (admin) { window.scrollTo(0, 0); $("adminKey").focus(); return; }
   if (report) { refreshRoster(); renderWho(); window.scrollTo(0, 0); fetchCloudStats(); } else focusField(F.town.value ? "banchi" : "town");
 }
 $("whoDate").addEventListener("change", () => { renderWho(); if (cloudReady()) fetchCloudStats(); });
@@ -1339,10 +1381,10 @@ const syncUrl = () => (settings.syncUrl || SYNC_URL_DEFAULT || "").trim();
 const cloudReady = () => !!(syncUrl() && settings.syncKey);
 const pendingCount = () => records.filter(r => r.synced !== r.updated).length + (settings.delQueue || []).length;
 const cloud = { busy: false, error: "", last: settings.lastSync || "" };
-async function callSync(payload) {
+async function callSync(payload, extra) {
   let res;
   try {
-    res = await fetch(syncUrl(), { method: "POST", headers: { "Content-Type": "application/json", "x-staff-key": settings.syncKey || "" }, body: JSON.stringify(payload) });
+    res = await fetch(syncUrl(), { method: "POST", headers: Object.assign({ "Content-Type": "application/json", "x-staff-key": settings.syncKey || "" }, extra || {}), body: JSON.stringify(payload) });
   } catch (e) { throw new Error("送信先につながりません（ネット接続かURLを確認）"); }
   let js = null; try { js = await res.json(); } catch (e) {}
   if (!res.ok || !js || !js.ok) throw new Error((js && js.error) || ("送信に失敗しました（" + res.status + "）"));
@@ -1431,6 +1473,64 @@ async function fetchCloudStats() {
   } catch (e) { $("cloudHead").textContent = "取得できませんでした：" + e.message; $("cloudBody").innerHTML = ""; }
 }
 $("cloudFetch").onclick = fetchCloudStats;
+
+/* ===== 全体の名簿（管理者） ===== */
+let adminRows = [];      // クラウドから取った全員分（このパソコンには保存しない）
+let adminKeyMem = "";    // 管理者パスコード（メモリ上だけ）
+function adminClear() {
+  adminRows = []; adminKeyMem = "";
+  $("adminKey").value = ""; $("admBody").innerHTML = ""; $("adminCard").style.display = "none"; $("adminMsg").textContent = "";
+}
+const townOrder = new Map(TOWNS.map((t, i) => [t.name, i]));
+const numKey = v => (v || "").split("-").map(x => String(parseInt(x, 10) || 0).padStart(6, "0")).join("-");
+async function adminLoad() {
+  if (!cloudReady()) { $("adminMsg").textContent = "先に「辞書・設定」でクラウドの送信先とパスコードを入れてください"; return; }
+  const key = $("adminKey").value;
+  if (!key) { $("adminMsg").textContent = "管理者パスコードを入れてください"; return; }
+  $("adminMsg").textContent = "取得中…";
+  try {
+    const js = await callSync({ action: "list" }, { "x-admin-key": key });
+    adminKeyMem = key;
+    adminRows = (js.rows || []).map(r => ({ id: r.id, hh: r.hh, town: r.town || "", banchi: r.banchi || "", room: r.room || "", mansion: r.mansion || "", sur: r.sur || "", giv: r.giv || "", name: r.name || "", yomi: r.yomi || "", birth: r.birth || "", sex: r.sex || "", by: r.inputter || "", created: r.created_at || "" }))
+      .sort((a, b) => ((townOrder.get(a.town) ?? 999) - (townOrder.get(b.town) ?? 999)) || numKey(a.banchi).localeCompare(numKey(b.banchi)) || numKey(a.room).localeCompare(numKey(b.room)) || a.yomi.localeCompare(b.yomi, "ja"));
+    $("adminKey").value = "";
+    $("adminMsg").textContent = "全員分 " + adminRows.length + " 件を表示しています";
+    const whos = [...new Set(adminRows.map(r => r.by || "（入力者なし）"))].sort((a, b) => a.localeCompare(b, "ja"));
+    const towns = [...new Set(adminRows.map(r => r.town).filter(Boolean))].sort((a, b) => (townOrder.get(a) ?? 999) - (townOrder.get(b) ?? 999));
+    $("admWho").innerHTML = '<option value="">すべて</option>' + whos.map(w => '<option value="' + esc(w) + '">' + esc(w) + "</option>").join("");
+    $("admTown").innerHTML = '<option value="">すべて</option>' + towns.map(t => '<option value="' + esc(t) + '">' + esc(t) + "</option>").join("");
+    $("admQ").value = "";
+    $("adminCard").style.display = "";
+    adminRender();
+  } catch (e) { $("adminMsg").textContent = e.message; }
+}
+function adminFiltered() {
+  const w = $("admWho").value, t = $("admTown").value, q = nfkc($("admQ").value).trim();
+  const qk = q ? kata2hira(q) : "";
+  return adminRows.filter(r => (!w || (r.by || "（入力者なし）") === w) && (!t || r.town === t) &&
+    (!q || r.name.replace(/[\s　]/g, "").includes(q.replace(/\s/g, "")) || kata2hira(r.yomi).includes(qk) || addrText(r).includes(q)));
+}
+function adminRender() {
+  const base = baseDate(), list = adminFiltered();
+  $("admHead").textContent = list.length + " 件" + (list.length !== adminRows.length ? "（全 " + adminRows.length + " 件中）" : "");
+  $("admBody").innerHTML = list.length ? list.map(r => {
+    let bw = ""; if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); bw = toWareki(y, m, d).text; }
+    const t = r.created ? new Date(r.created).toLocaleString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+    return "<tr><td>" + esc(addrText(r)) + "</td><td>" + esc(r.name) + "</td><td>" + esc(r.yomi) + "</td><td>" + esc(bw) + "</td><td>" + esc(ageFromIso(r.birth, base)) + "</td><td>" + esc(r.sex) + "</td><td>" + esc(r.by) + "</td><td>" + esc(t) + "</td></tr>";
+  }).join("") : '<tr><td colspan="8" class="empty">該当する名簿はありません</td></tr>';
+}
+$("adminLoad").onclick = adminLoad;
+$("adminKey").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); adminLoad(); } });
+["admWho", "admTown"].forEach(id => $(id).addEventListener("change", adminRender));
+$("admQ").addEventListener("input", adminRender);
+$("admCsv").onclick = () => {
+  const list = adminFiltered(); if (!list.length) return toast("書き出す名簿がありません");
+  download("名簿全体_磯子区_" + stamp() + ".csv", toCsv(csvRows(list)));
+};
+$("admPrint").onclick = () => window.print();
+$("btnAdmin").onclick = () => showView(false, true);
+$("admBackWho").onclick = () => showView(true);
+$("admBack").onclick = () => showView(false);
 
 /* ===== 以前のデータの移行 ===== */
 {

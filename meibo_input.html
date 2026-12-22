@@ -110,6 +110,8 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
 @keyframes vblink{50%{opacity:.25}}
 #voiceBar .vHeard{font-size:18px;min-height:26px;margin:6px 0 2px;color:var(--ink)}
 #voiceBar .vDone{font-size:14px;color:var(--ok);min-height:20px}
+#voiceBar .vTarget{font-weight:700;color:#c62828;margin-top:2px}
+.vtarget{outline:3px solid #e53935 !important;outline-offset:1px}
 #voiceBar .vHelp{font-size:11px;color:var(--sub);margin-top:4px;line-height:1.5}
 #btnVoice.on{background:#d33;border-color:#d33;color:#fff}
 label.f input.vflash,label.f select.vflash{background:#fff7d6}
@@ -245,7 +247,8 @@ label.f input.vflash,label.f select.vflash{background:#fff7d6}
   <div class="vTop"><span class="vDot"></span><b id="vState">音声入力</b><span class="sp" style="flex:1"></span><button id="vStop">止める（F2）</button></div>
   <div id="vHeard" class="vHeard"></div>
   <div id="vDone" class="vDone"></div>
-  <div class="vHelp">「ばんち 2の4の25」「よみがな やまだ（一息）たろう」「せいねんがっぴ 平成20年5月10日」「せいべつ おとこ」「とうろく」。言葉なしで話すと、いまカーソルがある欄に入ります。</div>
+  <div class="vTarget" id="vTarget"></div>
+  <div class="vHelp">入れたい欄をマウスでクリックして、値だけを話してください。例：番地 →「2の4の25」、よみがな →「やまだ（一息）たろう」、生年月日 →「平成20年5月10日」、性別 →「おとこ」。「とうろく」とだけ言うと登録します。</div>
 </div>
 
 <dialog id="dlg">
@@ -969,31 +972,34 @@ function voiceApply(field, text, cont) {
   voice.last = field; voice.lastAt = now;
 }
 // 1回分の聞き取り結果を、言葉ごとに区切って欄に入れる
+// 入れる欄はマウスでクリックした欄（言葉で欄を選ぶのは聞き取りが不安定なのでやめた）
+const VOICE_FIELDS = ["town", "banchi", "mansion", "sur", "giv", "yomi", "birth", "sex"];
+const VOICE_LABEL = { town: "町名", banchi: "番地・号／部屋番号", mansion: "マンション名", sur: "苗字", giv: "名前", yomi: "よみがな", birth: "生年月日", sex: "性別" };
+function voiceTarget() {
+  const act = document.activeElement && document.activeElement.id;
+  return VOICE_FIELDS.includes(act) ? act : voice.target;
+}
+function voiceMark() {
+  VOICE_FIELDS.forEach(f => F[f].classList.toggle("vtarget", voice.on && f === voice.target));
+  if (voice.on) $("vTarget").textContent = voice.target ? "入れる欄：" + VOICE_LABEL[voice.target] : "入れたい欄をクリックしてください";
+}
+VOICE_FIELDS.forEach(f => {
+  F[f].addEventListener("focus", () => { if (voice.target !== f) voice.last = null; voice.target = f; voiceMark(); });
+  // クリックし直したら、続きとして足さずに入れ替える
+  F[f].addEventListener("mousedown", () => { voice.last = null; });
+});
 function voiceHandle(text) {
-  const s = nfkc(text).trim(); if (!s) return;
-  const hits = [];
-  for (const [field, re] of VOICE_KEYS) {
-    const g = new RegExp(re.source, "g"); let m;
-    while ((m = g.exec(s))) hits.push({ field, at: m.index, end: m.index + m[0].length });
-  }
-  hits.sort((a, b) => a.at - b.at || (b.end - b.at) - (a.end - a.at));
-  const use = []; let pos = -1;
-  for (const h of hits) {
-    if (h.at < pos) continue;   // 重なりは長い言葉を優先
-    // マンション名の途中に出てくる「マンション」（例：ライオンズマンション根岸）は区切りにしない
-    if (h.field === "mansion" && use.length && use[use.length - 1].field === "mansion") continue;
-    use.push(h); pos = h.end;
-  }
-  if (!use.length) {
-    // 言葉なし：一息あけた続きなら前の欄へ、そうでなければカーソルのある欄へ
-    const now = Date.now();
-    const act = document.activeElement && document.activeElement.id;
-    const field = voice.last && now - voice.lastAt < 5000 ? voice.last : (["town", "banchi", "mansion", "sur", "giv", "yomi", "birth", "sex"].includes(act) ? act : null);
-    if (!field) return vShow("どの欄か分かりません。「ばんち」「よみがな」などと言ってから話してください");
-    return voiceApply(field, s, field === voice.last && now - voice.lastAt < 5000);
-  }
-  if (use[0].at > 0 && voice.last) voiceApply(voice.last, s.slice(0, use[0].at), Date.now() - voice.lastAt < 5000);
-  use.forEach((h, i) => voiceApply(h.field, s.slice(h.end, i + 1 < use.length ? use[i + 1].at : s.length), false));
+  let s = nfkc(text).trim(); if (!s) return;
+  if (/^(登録|とうろく)(して|する|します|です)?[。.]?$/.test(s)) return voiceApply("save", "");
+  const field = voiceTarget();
+  if (!field) return vShow("入れたい欄をマウスでクリックしてから話してください");
+  // 欄の名前を言ってしまっても、その欄の名前なら取り除く
+  const key = VOICE_KEYS.find(([f]) => f === field);
+  if (key) { const m = s.match(new RegExp("^" + key[1].source)); if (m) s = s.slice(m[0].length).trim(); }
+  s = s.replace(/[。、.]$/, "");
+  if (!s) return;
+  const now = Date.now();
+  voiceApply(field, s, field === voice.last && now - voice.lastAt < 5000);
 }
 function voiceStart() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1018,11 +1024,14 @@ function voiceStart() {
   voice.rec = rec; voice.on = true;
   $("voiceBar").classList.add("on"); $("btnVoice").classList.add("on"); $("btnVoice").textContent = "音声入力中";
   $("vState").textContent = "聞いています"; $("vHeard").textContent = ""; vShow("");
+  const act = document.activeElement && document.activeElement.id; if (VOICE_FIELDS.includes(act)) voice.target = act;
+  voiceMark();
 }
 function voiceStop() {
   voice.on = false; try { voice.rec && voice.rec.stop(); } catch (e) {}
   voice.rec = null;
   $("voiceBar").classList.remove("on"); $("btnVoice").classList.remove("on"); $("btnVoice").textContent = "音声入力";
+  voiceMark();
 }
 $("btnVoice").onclick = () => voice.on ? voiceStop() : voiceStart();
 $("vStop").onclick = voiceStop;

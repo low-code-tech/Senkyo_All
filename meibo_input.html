@@ -56,7 +56,7 @@ label.f input:focus{outline:2px solid var(--acc);outline-offset:-1px;border-colo
 label.f input.bad{border-color:var(--warn);background:#fff7f3}
 label.f input.guess{color:#8a94a3}
 .hint{font-size:12px;min-height:17px;color:var(--sub)}
-.hint.ok{color:var(--ok)}.hint.err{color:var(--warn)}
+.hint.ok{color:var(--ok)}.hint.err{color:var(--warn)}.hint.warn{color:#b26a00;font-weight:700}
 .keys{margin-top:12px;font-size:12px;color:var(--sub);display:flex;flex-wrap:wrap;gap:4px 16px}
 kbd{font-family:inherit;font-size:11px;border:1px solid #c5ccd6;border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#fafbfc;color:var(--ink)}
 #pop{max-height:60vh;overflow-y:auto;position:absolute;z-index:50;background:#fff;border:1px solid #b9c3d1;border-radius:8px;box-shadow:0 8px 24px rgba(20,30,50,.16);min-width:220px;max-width:420px;padding:4px;display:none}
@@ -778,7 +778,7 @@ function readingOf(kind, part) {
 }
 // よみがなの自動入力はやめた（よみがなは手で入れる）。読みの辞書は性別の推定にだけ使う
 function updateYomi() {
-  $("nameHint").textContent = ""; $("nameHint").className = "hint";
+  const h = $("nameHint"); if (h.className.includes("err")) { h.textContent = ""; h.className = "hint"; }
 }
 function updateYomiOld() {
   if (state.yomiManual) return;
@@ -827,6 +827,33 @@ for (const kind of ["sur", "giv"]) {
     lastKana = ""; updateYomi(); if (kind === "giv") autoSex(); namePop(kind);
   });
   el.addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== el && pop.owner === el) hidePop(); }, 0); });
+}
+// 日本語入力がオフのまま打ったひらがなを、Space で漢字に変換する（IME の代わり。候補は人名辞書から）
+function kanaConvert(kind) {
+  const el = nameField(kind), q = el.value.trim();
+  const exact = searchName(kind, q).filter(c => c.y === q).slice(0, 9);
+  const kata = q.replace(/[ぁ-ゖ]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+  const items = exact.map(c => ({ label: c.k, sub: c.y, tag: kind === "giv" ? ({ m: "男", f: "女" }[c.s] || "") : "", c }));
+  items.push({ label: q, sub: "ひらがなのまま", c: { k: q, y: q, s: "" } });
+  if (kata !== q) items.push({ label: kata, sub: "カタカナ", c: { k: kata, y: q, s: "" } });
+  const h = $("nameHint");
+  if (!exact.length) { h.textContent = "辞書にない読みです。［半角/全角］キーで日本語入力を「あ」にして変換してください"; h.className = "hint err"; }
+  showPop(el, items, it => acceptName(kind, it.c), { max: 11, numKeys: true });
+}
+for (const kind of ["sur", "giv"]) {
+  const el = nameField(kind);
+  el.addEventListener("keydown", e => {
+    if (e.isComposing || e.keyCode === 229 || nameMode() !== "ime") return;
+    if (e.key !== " " || popOpenFor(el)) return;
+    const q = el.value.trim();
+    if (q && /^[ぁ-ゖー]+$/.test(q)) { e.preventDefault(); e.stopImmediatePropagation(); kanaConvert(kind); }
+  });
+  el.addEventListener("compositionstart", () => { const h = $("nameHint"); if (h.className.includes("warn")) { h.textContent = ""; h.className = "hint"; } });
+  // 日本語入力がオフ（英字のまま打った）ときに知らせる
+  el.addEventListener("beforeinput", e => {
+    if (nameMode() !== "ime" || e.isComposing || !e.data) return;
+    if (/[a-zA-Z]/.test(e.data)) { const h = $("nameHint"); h.textContent = "日本語入力がオフです：Space で漢字の候補が出ます／［半角/全角］キーで「あ」にするとふだんの変換が使えます"; h.className = "hint warn"; }
+  });
 }
 // 名前欄が空のとき Backspace で苗字欄へ戻る
 F.giv.addEventListener("keydown", e => { if (e.key === "Backspace" && !F.giv.value && !e.isComposing) { e.preventDefault(); focusField("sur"); } });
@@ -1180,7 +1207,7 @@ function applyModes() {
   F.sur.placeholder = dict ? "例：sano" : "例：さの → 佐野"; F.giv.placeholder = dict ? "例：hide" : "例：ひでふみ → 英文";
   $("imeNote").textContent = dict
     ? "日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（よみがなは自分で入れてください）。"
-    : "苗字・名前は全角ひらがなで打ちます。日本語入力（IME）がオンならそのまま漢字に変換、オフのまま打ってもローマ字は全角ひらがなになります（sano → さの）。よみがなは自分で入れてください。";
+    : "苗字・名前：日本語入力（IME）が「あ」ならふだんどおり変換。「A」（オフ）のまま打ってもローマ字は全角ひらがなになり、Space で漢字の候補が出ます（sano → さの → Space → 佐野）。辞書にない名前は［半角/全角］キーで「あ」にして変換してください。よみがなは自分で入れてください。";
   for (const r of document.querySelectorAll('input[name="nameMode"]')) r.checked = r.value === nameMode();
   for (const r of document.querySelectorAll('input[name="enterMode"]')) r.checked = r.value === enterMode();
   for (const r of document.querySelectorAll('input[name="hhMode"]')) r.checked = r.value === (single() ? "single" : "family");

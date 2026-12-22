@@ -77,6 +77,9 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
 .sec h3{font-size:14px;margin:0 0 6px}
 .sec p{font-size:12px;color:var(--sub);margin:4px 0 8px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.opts{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.opts label{display:flex;gap:8px;align-items:flex-start;cursor:pointer;line-height:1.5}
+.opts input{margin-top:4px}
 .towns{font-size:12px;color:var(--sub);line-height:1.8}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1c2430;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:.94}
@@ -109,23 +112,20 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
       <label class="f">よみがな（自動）<input id="yomi" autocomplete="off" tabindex="-1"></label>
       <label class="f">生年月日<input id="birth" autocomplete="off" placeholder="例：s320430"><span class="hint" id="birthHint"></span></label>
       <label class="f">性別<select id="sex"><option value="">－</option><option value="男">男</option><option value="女">女</option></select></label>
-      <div class="enterGuide">
-        <div><kbd>Enter</kbd>　同じ世帯の次の人</div>
-        <div>新しい世帯に変わる時は<kbd>Shift</kbd>+<kbd>Enter</kbd></div>
-      </div>
+      <div class="enterGuide" id="enterGuide"></div>
     </div>
     <div class="keys">
       <span><kbd>Tab</kbd> 候補を確定／次の欄へ</span>
       <span><kbd>↑</kbd><kbd>↓</kbd> 候補を選ぶ</span>
-      <span><kbd>1</kbd>〜<kbd>9</kbd> 苗字・名前の候補を番号で確定</span>
+      <span class="dictOnly"><kbd>1</kbd>〜<kbd>9</kbd> 苗字・名前の候補を番号で確定</span>
       <span>苗字欄で <kbd>Space</kbd> 名前欄へ</span>
       <span><kbd>Esc</kbd> 候補を閉じる</span>
-      <span><kbd>Enter</kbd> 登録して<b>同じ世帯</b>の次の人へ</span>
-      <span><kbd>Shift</kbd>+<kbd>Enter</kbd> 登録して<b>新しい世帯</b>へ</span>
+      <span id="keyEnter"></span>
+      <span id="keyShiftEnter"></span>
       <span>性別 <kbd>1</kbd>男 <kbd>2</kbd>女</span>
       <span>町名欄に戻ると候補を出し直します</span>
     </div>
-    <div class="note">日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（読みは変換前のひらがなから自動で入ります）。</div>
+    <div class="note" id="imeNote">日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（読みは変換前のひらがなから自動で入ります）。</div>
   </section>
 
   <section class="card" style="padding:10px">
@@ -142,6 +142,20 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
 <dialog id="dlg">
   <div class="dh"><h2>辞書・設定</h2><button id="dlgClose">閉じる</button></div>
   <div class="db">
+    <div class="sec">
+      <h3>苗字・名前の入れ方</h3>
+      <div class="opts">
+        <label><input type="radio" name="nameMode" value="dict"> <b>辞書から候補を出す</b>：IME をオフにしてローマ字で打つと、ひらがなに変えて苗字・名前の候補を出します</label>
+        <label><input type="radio" name="nameMode" value="ime"> <b>通常のローマ字変換（IME）</b>：候補は出さず、いつもの日本語入力で変換します。よみがなは変換前のひらがなから自動で入ります</label>
+      </div>
+    </div>
+    <div class="sec">
+      <h3>Enter キーの動き</h3>
+      <div class="opts">
+        <label><input type="radio" name="enterMode" value="same"> <b>家族が多いとき</b>：Enter＝同じ世帯の次の人／Shift+Enter＝新しい世帯</label>
+        <label><input type="radio" name="enterMode" value="new"> <b>単身が多いとき</b>：Enter＝新しい世帯／Shift+Enter＝同じ世帯の次の人</label>
+      </div>
+    </div>
     <div class="sec">
       <h3>年齢の基準日</h3>
       <p>空欄なら今日の日付で計算します。投票日を入れておくと、投票日時点の年齢になります。</p>
@@ -479,7 +493,7 @@ F.hh.addEventListener("focus", () => { hhJustFocused = true; F.hh.select(); });
 F.hh.addEventListener("mouseup", e => { if (hhJustFocused) { e.preventDefault(); F.hh.select(); } hhJustFocused = false; });
 F.hh.addEventListener("keydown", e => {
   if (e.isComposing || e.keyCode === 229) return;
-  if (e.key === "Enter") { e.preventDefault(); save(e.shiftKey ? "new" : "same"); }
+  if (e.key === "Enter") { e.preventDefault(); save(enterAction(e.shiftKey)); }
   else if (e.key === "Escape" && state.editingId) { e.preventDefault(); cancelEdit(); }
 });
 // 世帯の住所（その世帯で最初に住所が入っている人）
@@ -617,6 +631,7 @@ function updateYomi() {
 }
 const nameField = kind => kind === "sur" ? F.sur : F.giv;
 function namePop(kind) {
+  if (nameMode() === "ime") return hidePop();
   const el = nameField(kind), q = el.value.trim();
   const cands = searchName(kind, q);
   if (!cands.length || (cands.length === 1 && cands[0].k === q)) return hidePop();
@@ -638,9 +653,9 @@ for (const kind of ["sur", "giv"]) {
     if (!e.isComposing) {
       if (/[ 　]/.test(el.value)) {
         el.value = el.value.replace(/[ 　]/g, "");
-        if (kind === "sur") { liveRomaji(el); updateYomi(); hidePop(); focusField("giv"); return; }
+        if (kind === "sur") { if (nameMode() === "dict") liveRomaji(el); updateYomi(); hidePop(); focusField("giv"); return; }
       }
-      liveRomaji(el);
+      if (nameMode() === "dict") liveRomaji(el);
       if (!F.sur.value && !F.giv.value) state.yomiManual = false;
     }
     updateYomi(); if (kind === "giv") autoSex(); namePop(kind);
@@ -700,7 +715,7 @@ for (const key of ORDER) {
   F[key].addEventListener("keydown", e => {
     if (e.isComposing || e.keyCode === 229) return;
     if (popKey(e)) return;
-    if (e.key === "Enter") { e.preventDefault(); save(e.shiftKey ? "new" : "same"); }
+    if (e.key === "Enter") { e.preventDefault(); save(enterAction(e.shiftKey)); }
     else if (e.key === "Escape" && state.editingId) { e.preventDefault(); cancelEdit(); }
   });
 }
@@ -785,11 +800,38 @@ function resetForm(mode, prev) {
   }
   updateMode();
 }
+/* ===== 入力方法の設定 ===== */
+const nameMode = () => settings.nameMode === "ime" ? "ime" : "dict";
+const enterMode = () => settings.enterMode === "new" ? "new" : "same";
+// Enter（Shift なし）で何をするか
+const enterAction = shift => enterMode() === "new" ? (shift ? "same" : "new") : (shift ? "new" : "same");
+function applyModes() {
+  const kE = "<kbd>Enter</kbd>", kS = "<kbd>Shift</kbd>+<kbd>Enter</kbd>";
+  const same = "同じ世帯の次の人", nw = "新しい世帯";
+  $("enterGuide").innerHTML = enterMode() === "new"
+    ? "<div>" + kE + "　" + nw + "（単身）</div><div>同じ世帯の家族を続ける時は" + kS + "</div>"
+    : "<div>" + kE + "　" + same + "</div><div>新しい世帯に変わる時は" + kS + "</div>";
+  $("keyEnter").innerHTML = kE + " 登録して<b>" + (enterMode() === "new" ? nw : same) + "</b>へ";
+  $("keyShiftEnter").innerHTML = kS + " 登録して<b>" + (enterMode() === "new" ? same : nw) + "</b>へ";
+  const dict = nameMode() === "dict";
+  document.querySelectorAll(".dictOnly").forEach(e => e.style.display = dict ? "" : "none");
+  F.sur.placeholder = dict ? "例：sano" : "例：佐野"; F.giv.placeholder = dict ? "例：hide" : "例：英文";
+  $("imeNote").textContent = dict
+    ? "日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（読みは変換前のひらがなから自動で入ります）。"
+    : "苗字・名前は、いつもの日本語入力（IME）で変換して入れてください。よみがなは変換前のひらがなから自動で入ります（違うときはよみがな欄を直してください）。";
+  for (const r of document.querySelectorAll('input[name="nameMode"]')) r.checked = r.value === nameMode();
+  for (const r of document.querySelectorAll('input[name="enterMode"]')) r.checked = r.value === enterMode();
+  if (!dict) hidePop();
+  updateMode();
+}
+document.querySelectorAll('input[name="nameMode"]').forEach(r => r.addEventListener("change", () => { settings.nameMode = r.value; saveAll(); applyModes(); }));
+document.querySelectorAll('input[name="enterMode"]').forEach(r => r.addEventListener("change", () => { settings.enterMode = r.value; saveAll(); applyModes(); }));
+
 function updateMode() {
   const b = $("modeBadge"), t = $("modeText");
   F.hh.value = hhOfForm() || ""; $("hhHint").textContent = "";
   if (state.editingId) { b.className = "badge edit"; b.textContent = "修正中"; t.textContent = "Enter で上書き保存／Esc で修正をやめる。別の世帯に移すときは世帯番号を書き換え"; }
-  else if (state.sameHousehold) { b.className = "badge same"; b.textContent = "同じ世帯"; t.textContent = "世帯 " + state.hh + " の家族を続けて入力（住所と苗字を引き継ぎ、名前欄から）。別の世帯にするときは Shift+Enter で登録"; }
+  else if (state.sameHousehold) { b.className = "badge same"; b.textContent = "同じ世帯"; t.textContent = "世帯 " + state.hh + " の家族を続けて入力（住所と苗字を引き継ぎ、名前欄から）。別の世帯にするときは " + (enterMode() === "new" ? "Enter" : "Shift+Enter") + " で登録"; }
   else { b.className = "badge new"; b.textContent = "新しい世帯"; t.textContent = "町名は前の世帯から引き継ぎます。既存の世帯に足すときは世帯番号欄にその番号を入れて登録"; }
 }
 function editRecord(id) {
@@ -1028,7 +1070,7 @@ window.addEventListener("resize", hidePop);
 const last = records[records.length - 1];
 if (last) { F.town.value = last.town || ""; state.hh = last.hh; }
 whoCheck();
-render(); updateMode(); if (whoName()) focusField(last && last.town ? "banchi" : "town"); else WHO.focus();
+render(); applyModes(); if (whoName()) focusField(last && last.town ? "banchi" : "town"); else WHO.focus();
 </script>
 </body>
 </html>

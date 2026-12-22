@@ -116,13 +116,13 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
     </div>
     <div class="keys">
       <span><kbd>Tab</kbd> 候補を確定／次の欄へ</span>
-      <span><kbd>↑</kbd><kbd>↓</kbd> 候補を選ぶ</span>
+      <span><kbd>↑</kbd><kbd>↓</kbd> 候補を選ぶ（苗字・名前は <kbd>Space</kbd> でも）</span>
       <span class="dictOnly"><kbd>1</kbd>〜<kbd>9</kbd> 苗字・名前の候補を番号で確定</span>
-      <span>苗字欄で <kbd>Space</kbd> 名前欄へ</span>
+      <span>候補が出ていない時、苗字欄で <kbd>Space</kbd> 名前欄へ</span>
       <span><kbd>Esc</kbd> 候補を閉じる</span>
       <span id="keyEnter"></span>
       <span id="keyShiftEnter"></span>
-      <span>性別 <kbd>1</kbd>男 <kbd>2</kbd>女</span>
+      <span>性別 <kbd>1</kbd>男 <kbd>2</kbd>女 ／ <kbd>Space</kbd> で切替</span>
       <span>町名欄に戻ると候補を出し直します</span>
     </div>
     <div class="note" id="imeNote">日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（読みは変換前のひらがなから自動で入ります）。</div>
@@ -454,7 +454,7 @@ function renderPop() {
     (pop.numKeys ? '<span class="n">' + (i + 1) + "</span>" : "") +
     "<span>" + esc(it.label) + "</span>" + (it.sub ? '<span class="s">' + esc(it.sub) + "</span>" : "") + (it.tag ? '<span class="t">' + esc(it.tag) + "</span>" : "") + "</div>").join("") +
     (pop.more > 0 ? '<div class="ft">ほか ' + pop.more + " 件（続けて入力すると絞り込みます）</div>" : "") +
-    (pop.items.length === 1 ? '<div class="ft">Tab で確定</div>' : '<div class="ft">↑↓で選んで Tab で確定</div>');
+    (pop.items.length === 1 ? '<div class="ft">Tab で確定</div>' : '<div class="ft">' + (pop.numKeys ? "Space・↑↓" : "↑↓") + 'で選んで Tab で確定</div>');
 }
 function scrollPop() { const on = pop.el.querySelector(".it.on"); if (on) on.scrollIntoView({ block: "nearest" }); }
 function hidePop() { pop.el.style.display = "none"; pop.owner = null; pop.items = []; }
@@ -465,7 +465,8 @@ pop.el.addEventListener("mousedown", e => {
 });
 function popKey(e) {
   if (!popOpenFor(e.target)) return false;
-  if (e.key === "ArrowDown") { pop.idx = (pop.idx + 1) % pop.items.length; renderPop(); scrollPop(); }
+  if (e.key === "ArrowDown" || (pop.numKeys && e.key === " " && !e.shiftKey)) { pop.idx = (pop.idx + 1) % pop.items.length; renderPop(); scrollPop(); }
+  else if (pop.numKeys && e.key === " " && e.shiftKey) { pop.idx = (pop.idx - 1 + pop.items.length) % pop.items.length; renderPop(); scrollPop(); }
   else if (e.key === "ArrowUp") { pop.idx = (pop.idx - 1 + pop.items.length) % pop.items.length; renderPop(); scrollPop(); }
   else if ((e.key === "Tab" && !e.shiftKey) || e.key === "Enter") { const fn = pop.onAccept, it = pop.items[pop.idx]; hidePop(); fn(it); }
   else if (e.key === "Escape") hidePop();
@@ -703,8 +704,16 @@ function sexOf(v) {
   if (/^(2|f|女|め|w)$/.test(s)) return "女";
   return null;
 }
+const SEX_ORDER = ["", "男", "女"];
 F.sex.addEventListener("keydown", e => {
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === " ") {
+    e.preventDefault();   // プルダウンを開かずに値だけ送る
+    const i = SEX_ORDER.indexOf(F.sex.value), n = SEX_ORDER.length;
+    F.sex.value = SEX_ORDER[(i + (e.shiftKey ? n - 1 : 1)) % n];
+    F.sex.classList.remove("guess"); state.sexGuessed = false;
+    return;
+  }
   const s = e.key.length === 1 ? sexOf(e.key) : null;
   if (s) { e.preventDefault(); F.sex.value = s; F.sex.classList.remove("guess"); state.sexGuessed = false; }
 });

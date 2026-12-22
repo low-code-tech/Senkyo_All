@@ -33,6 +33,8 @@ main{max-width:1280px;margin:0 auto;padding:14px 18px 40px}
 .grid{display:grid;gap:10px 12px}
 .g1{grid-template-columns:76px 1.3fr 190px 2fr}
 #hh{text-align:center;background:#f5f7fa}
+body.single .hhCol{display:none}
+body.single .g1{grid-template-columns:1.3fr 190px 2fr}
 #hh:focus{background:#fff}
 td.dup{color:#b3bac5}
 .g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) 160px 64px max-content;margin-top:10px}
@@ -100,7 +102,7 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
   <section class="card">
     <div class="mode"><span id="modeBadge" class="badge new">新しい世帯</span><span id="modeText"></span></div>
     <div class="grid g1">
-      <label class="f">世帯番号<input id="hh" autocomplete="off" tabindex="-1" title="クリックして番号を入れると、その世帯に移せます"><span class="hint" id="hhHint"></span></label>
+      <label class="f hhCol">世帯番号<input id="hh" autocomplete="off" tabindex="-1" title="クリックして番号を入れると、その世帯に移せます"><span class="hint" id="hhHint"></span></label>
       <label class="f">町名<input id="town" autocomplete="off" placeholder="例：iso3 / いそ3 / 磯子3"><span class="hint" id="townHint"></span></label>
       <label class="f">番地・号／部屋番号<input id="banchi" autocomplete="off" placeholder="例：12-11-502"><span class="hint" id="banchiHint"></span></label>
       <label class="f">マンション名（ある場合のみ）<input id="mansion" autocomplete="off"><span class="hint" id="mansionHint"></span></label>
@@ -129,7 +131,7 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
 
   <section class="card" style="padding:10px">
     <div class="tbl" id="tblWrap"><table>
-      <thead><tr><th>世帯</th><th>町名</th><th>番地</th><th>マンション名</th><th>部屋番号</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th>入力者</th><th></th></tr></thead>
+      <thead><tr><th class="hhCol">世帯</th><th>町名</th><th>番地</th><th>マンション名</th><th>部屋番号</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th>入力者</th><th></th></tr></thead>
       <tbody id="tbody"></tbody>
     </table></div>
   </section>
@@ -142,14 +144,21 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
   <div class="dh"><h2>辞書・設定</h2><button id="dlgClose">閉じる</button></div>
   <div class="db">
     <div class="sec">
+      <h3>世帯のあつかい</h3>
+      <div class="opts">
+        <label><input type="radio" name="hhMode" value="single"> <b>全員単身（家族のまとめなし）</b>：1人ずつ別に登録します。修正はその人だけに反映され、家族の住所で埋めたり、まとめて直したりしません（18歳だけの名簿など）</label>
+        <label><input type="radio" name="hhMode" value="family"> <b>家族を世帯でまとめる</b>：同じ世帯の家族を続けて入力し、住所は世帯で1つとして扱います</label>
+      </div>
+    </div>
+    <div class="sec">
       <h3>苗字・名前の入れ方</h3>
       <div class="opts">
         <label><input type="radio" name="nameMode" value="dict"> <b>辞書から候補を出す</b>：IME をオフにしてローマ字で打つと、ひらがなに変えて苗字・名前の候補を出します</label>
         <label><input type="radio" name="nameMode" value="ime"> <b>通常のローマ字変換（IME）</b>：候補は出さず、いつもの日本語入力で変換します。よみがなは変換前のひらがなから自動で入ります</label>
       </div>
     </div>
-    <div class="sec">
-      <h3>Enter キーの動き</h3>
+    <div class="sec" id="enterSec">
+      <h3>Enter キーの動き（家族を世帯でまとめるとき）</h3>
       <div class="opts">
         <label><input type="radio" name="enterMode" value="same"> <b>家族が多いとき</b>：Enter＝同じ世帯の次の人／Shift+Enter＝新しい世帯</label>
         <label><input type="radio" name="enterMode" value="new"> <b>単身が多いとき</b>：Enter＝新しい世帯／Shift+Enter＝同じ世帯の次の人</label>
@@ -788,16 +797,26 @@ async function save(mode) {
   }
   const def = hhOfForm(), want = hhInput() || def;
   let moved = false;
-  if (want !== def) {
+  if (!single() && want !== def) {
     const addr = householdAddress(want, state.editingId);
     if (addr) { Object.assign(rec, addr); moved = true; }   // 既存の世帯へ移す：住所をその世帯に合わせる
   }
   settings.hh = Math.max(settings.hh || 0, want);
   if (state.editingId) {
     const r = records.find(x => x.id === state.editingId);
-    if (r) Object.assign(r, rec, { hh: want, by: r.by || whoName() });
+    let fam = 0;
+    if (r) {
+      Object.assign(r, rec, { hh: want, by: r.by || whoName() });
+      if (!moved && !single()) {
+        // 世帯は1つの住所：修正した住所を同じ世帯の家族にも反映する
+        for (const o of records) {
+          if (o === r || o.hh !== want) continue;
+          if (ADDR.some(k => (o[k] || "") !== (r[k] || ""))) { for (const k of ADDR) o[k] = r[k] || ""; fam++; }
+        }
+      }
+    }
     learn(rec); state.editingId = null; saveAll(); render();
-    toast(moved ? "世帯" + want + "に移しました（住所も合わせました）" : "修正しました");
+    toast(moved ? "世帯" + want + "に移しました（住所も合わせました）" : fam ? "修正しました（同じ世帯の " + fam + " 人の住所も直しました）" : "修正しました");
     resetForm("new"); return;
   }
   rec.hh = want;
@@ -815,7 +834,11 @@ function resetForm(mode, prev) {
   F.sex.classList.remove("guess");
   for (const k of ["sur", "giv", "yomi", "birth", "sex"]) F[k].value = "";
   $("birthHint").textContent = ""; $("nameHint").textContent = "";
-  if (mode === "same" && prev) {
+  if (mode === "keep") {
+    // 単身：同じ住所のまま次の人（名前などだけ空にする）
+    state.sameHousehold = false;
+    focusField("sur");
+  } else if (mode === "same" && prev) {
     state.sameHousehold = true;
     const s = prev.sur !== undefined ? prev.sur : splitName(prev.name)[0], [ys] = splitName(prev.yomi || "");
     if (s) { F.sur.value = s; if (ys) imeMap[s] = imeMap[s] || ys; }
@@ -831,17 +854,27 @@ function resetForm(mode, prev) {
 }
 /* ===== 入力方法の設定 ===== */
 const nameMode = () => settings.nameMode === "ime" ? "ime" : "dict";
+// 全員単身モード（初期値）。家族でまとめるのは設定で選んだときだけ
+const single = () => settings.hhMode !== "family";
 const enterMode = () => settings.enterMode === "new" ? "new" : "same";
 // Enter（Shift なし）で何をするか
-const enterAction = shift => enterMode() === "new" ? (shift ? "same" : "new") : (shift ? "new" : "same");
+const enterAction = shift => single() ? (shift ? "keep" : "new") : enterMode() === "new" ? (shift ? "same" : "new") : (shift ? "new" : "same");
 function applyModes() {
   const kE = "<kbd>Enter</kbd>", kS = "<kbd>Shift</kbd>+<kbd>Enter</kbd>";
   const same = "同じ世帯の次の人", nw = "新しい世帯";
-  $("enterGuide").innerHTML = enterMode() === "new"
+  document.body.classList.toggle("single", single());
+  $("enterSec").style.display = single() ? "none" : "";
+  if (single()) {
+    $("enterGuide").innerHTML = "<div>" + kE + "　登録して次の人</div><div>同じ住所で続ける時は" + kS + "</div>";
+    $("keyEnter").innerHTML = kE + " 登録して<b>次の人</b>へ";
+    $("keyShiftEnter").innerHTML = kS + " 登録して<b>同じ住所のまま</b>次の人へ";
+  } else $("enterGuide").innerHTML = enterMode() === "new"
     ? "<div>" + kE + "　" + nw + "（単身）</div><div>同じ世帯の家族を続ける時は" + kS + "</div>"
     : "<div>" + kE + "　" + same + "</div><div>新しい世帯に変わる時は" + kS + "</div>";
-  $("keyEnter").innerHTML = kE + " 登録して<b>" + (enterMode() === "new" ? nw : same) + "</b>へ";
-  $("keyShiftEnter").innerHTML = kS + " 登録して<b>" + (enterMode() === "new" ? same : nw) + "</b>へ";
+  if (!single()) {
+    $("keyEnter").innerHTML = kE + " 登録して<b>" + (enterMode() === "new" ? nw : same) + "</b>へ";
+    $("keyShiftEnter").innerHTML = kS + " 登録して<b>" + (enterMode() === "new" ? same : nw) + "</b>へ";
+  }
   const dict = nameMode() === "dict";
   document.querySelectorAll(".dictOnly").forEach(e => e.style.display = dict ? "" : "none");
   F.sur.placeholder = dict ? "例：sano" : "例：佐野"; F.giv.placeholder = dict ? "例：hide" : "例：英文";
@@ -850,16 +883,21 @@ function applyModes() {
     : "苗字・名前は、いつもの日本語入力（IME）で変換して入れてください。よみがなは変換前のひらがなから自動で入ります（違うときはよみがな欄を直してください）。";
   for (const r of document.querySelectorAll('input[name="nameMode"]')) r.checked = r.value === nameMode();
   for (const r of document.querySelectorAll('input[name="enterMode"]')) r.checked = r.value === enterMode();
+  for (const r of document.querySelectorAll('input[name="hhMode"]')) r.checked = r.value === (single() ? "single" : "family");
+  if (single()) state.sameHousehold = false;
+  render();
   if (!dict) hidePop();
   updateMode();
 }
 document.querySelectorAll('input[name="nameMode"]').forEach(r => r.addEventListener("change", () => { settings.nameMode = r.value; saveAll(); applyModes(); }));
+document.querySelectorAll('input[name="hhMode"]').forEach(r => r.addEventListener("change", () => { settings.hhMode = r.value; saveAll(); applyModes(); }));
 document.querySelectorAll('input[name="enterMode"]').forEach(r => r.addEventListener("change", () => { settings.enterMode = r.value; saveAll(); applyModes(); }));
 
 function updateMode() {
   const b = $("modeBadge"), t = $("modeText");
   F.hh.value = hhOfForm() || ""; $("hhHint").textContent = "";
-  if (state.editingId) { b.className = "badge edit"; b.textContent = "修正中"; t.textContent = "Enter で上書き保存／Esc で修正をやめる。別の世帯に移すときは世帯番号を書き換え"; }
+  if (state.editingId) { b.className = "badge edit"; b.textContent = "修正中"; t.textContent = "Enter で上書き保存／Esc で修正をやめる。" + (single() ? "直すのはこの人だけです" : "別の世帯に移すときは世帯番号を書き換え"); }
+  else if (single()) { b.className = "badge new"; b.textContent = "単身"; t.textContent = "1人ずつ登録します（家族のまとめなし）。町名は前の人から引き継ぎます"; }
   else if (state.sameHousehold) { b.className = "badge same"; b.textContent = "同じ世帯"; t.textContent = "世帯 " + state.hh + " の家族を続けて入力（住所と苗字を引き継ぎ、名前欄から）。別の世帯にするときは " + (enterMode() === "new" ? "Enter" : "Shift+Enter") + " で登録"; }
   else { b.className = "badge new"; b.textContent = "新しい世帯"; t.textContent = "町名は前の世帯から引き継ぎます。既存の世帯に足すときは世帯番号欄にその番号を入れて登録"; }
 }
@@ -916,7 +954,14 @@ function fullRecords() {
   const sorted = records.slice().sort((a, b) => (a.hh - b.hh) || (idx.get(a) - idx.get(b)));
   const head = {};
   for (const r of sorted) { const h = head[r.hh] = head[r.hh] || {}; for (const k of ADDR) if (!h[k] && r[k]) h[k] = r[k]; }
-  return sorted.map(r => { const o = Object.assign({}, r); for (const k of ADDR) if (!o[k]) o[k] = head[r.hh][k] || ""; return o; });
+  if (single()) return sorted.map(r => Object.assign({}, r));
+  const firstAddr = {};
+  for (const r of sorted) if (!firstAddr[r.hh] && ADDR.some(k => r[k])) firstAddr[r.hh] = r;
+  return sorted.map(r => {
+    const o = Object.assign({}, r);
+    if (!ADDR.some(k => r[k]) && firstAddr[r.hh]) for (const k of ADDR) o[k] = firstAddr[r.hh][k] || "";
+    return o;
+  });
 }
 // 一覧の並び：直近に入力した人が一番上。世帯はまとめたまま、最後に人を足した世帯ほど上に出す
 function newestFirst(list) {
@@ -932,7 +977,7 @@ function render() {
   else {
     let alt = false, prevHh = null, prev = null;
     tb.innerHTML = newestFirst(fullRecords()).map(r => {
-      const same = r.hh === prevHh && ADDR.every(k => r[k] === prev[k]);
+      const same = !single() && r.hh === prevHh && ADDR.every(k => r[k] === prev[k]);
       if (r.hh !== prevHh) { alt = !alt; prevHh = r.hh; }
       prev = r;
       const ac = addrCols(r);
@@ -940,7 +985,7 @@ function render() {
       let bw = "";
       if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); bw = toWareki(y, m, d).text; }
       const cls = (alt ? "alt" : "") + (r.id === state.editingId ? " editing" : "");
-      return '<tr class="' + cls + '"><td>' + esc(r.hh) + "</td><td>" + ad("town") + "</td><td>" + ad("banchi") + "</td><td>" + ad("mansion") + "</td><td>" + ad("room") +
+      return '<tr class="' + cls + '"><td class="hhCol">' + esc(r.hh) + "</td><td>" + ad("town") + "</td><td>" + ad("banchi") + "</td><td>" + ad("mansion") + "</td><td>" + ad("room") +
         "</td><td>" + esc(r.name) + "</td><td>" + esc(r.yomi) + "</td><td>" + esc(bw) + "</td><td>" + esc(ageFromIso(r.birth, base)) + "</td><td>" + esc(r.sex) + "</td><td>" + esc(r.by || "") +
         '</td><td class="act"><button data-e="' + r.id + '">修正</button> <button data-d="' + r.id + '">削除</button></td></tr>';
     }).join("");
@@ -1066,7 +1111,9 @@ async function importRecords(rows) {
   const hhMap = {}; let n = 0, sk = 0;
   for (const it of items) {
     if (skip && dups.includes(it)) { sk++; continue; }
-    if (!(it.old in hhMap)) { settings.hh = (settings.hh || 0) + 1; hhMap[it.old] = settings.hh; }
+    const key = single() ? Symbol() : it.old;
+    if (!(key in hhMap)) { settings.hh = (settings.hh || 0) + 1; hhMap[key] = settings.hh; }
+    it.old = key;
     const rec = Object.assign(it.rec, { hh: hhMap[it.old], id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), created: new Date().toISOString() });
     records.push(rec); learn(rec); n++;
   }

@@ -31,7 +31,7 @@ main{max-width:1280px;margin:0 auto;padding:14px 18px 40px}
 .badge.new{background:var(--acc-soft);color:var(--acc)}
 .badge.edit{background:#fdeee6;color:var(--warn)}
 .grid{display:grid;gap:10px 12px}
-.g1{grid-template-columns:76px 1.3fr 150px 110px 2fr}
+.g1{grid-template-columns:76px 1.3fr 190px 2fr}
 #hh{text-align:center;background:#f5f7fa}
 #hh:focus{background:#fff}
 td.dup{color:#b3bac5}
@@ -102,8 +102,7 @@ dialog::backdrop{background:rgba(20,30,45,.35)}
     <div class="grid g1">
       <label class="f">世帯番号<input id="hh" autocomplete="off" tabindex="-1" title="クリックして番号を入れると、その世帯に移せます"><span class="hint" id="hhHint"></span></label>
       <label class="f">町名<input id="town" autocomplete="off" placeholder="例：iso3 / いそ3 / 磯子3"><span class="hint" id="townHint"></span></label>
-      <label class="f">番地<input id="banchi" autocomplete="off" placeholder="例：12-11-502"><span class="hint" id="banchiHint"></span></label>
-      <label class="f">部屋番号・号<input id="room" autocomplete="off" placeholder="例：502"></label>
+      <label class="f">番地・号／部屋番号<input id="banchi" autocomplete="off" placeholder="例：12-11-502"><span class="hint" id="banchiHint"></span></label>
       <label class="f">マンション名（ある場合のみ）<input id="mansion" autocomplete="off"><span class="hint" id="mansionHint"></span></label>
     </div>
     <div class="grid g2">
@@ -437,8 +436,8 @@ function autoSex() {
 
 /* ===== 画面 ===== */
 const $ = id => document.getElementById(id);
-const F = { hh: $("hh"), town: $("town"), banchi: $("banchi"), mansion: $("mansion"), room: $("room"), sur: $("sur"), giv: $("giv"), yomi: $("yomi"), birth: $("birth"), sex: $("sex") };
-const ORDER = ["town", "banchi", "room", "mansion", "sur", "giv", "yomi", "birth", "sex"];
+const F = { hh: $("hh"), town: $("town"), banchi: $("banchi"), mansion: $("mansion"), sur: $("sur"), giv: $("giv"), yomi: $("yomi"), birth: $("birth"), sex: $("sex") };
+const ORDER = ["town", "banchi", "mansion", "sur", "giv", "yomi", "birth", "sex"];
 let state = { hh: 0, sameHousehold: false, editingId: null, yomiManual: false, sexGuessed: false };
 const imeMap = {};     // IMEで変換した漢字 → 変換前のひらがな
 let lastKana = "";
@@ -558,19 +557,7 @@ F.town.addEventListener("blur", () => {
 
 /* --- 番地 --- */
 F.banchi.addEventListener("input", e => { if (e.isComposing) return; const p = F.banchi.selectionStart === F.banchi.value.length; const v = nfkc(F.banchi.value).replace(/[‐‑‒–—―ーｰ−－]/g, "-"); if (v !== F.banchi.value) { F.banchi.value = v; if (p) F.banchi.setSelectionRange(v.length, v.length); } });
-// 番地欄に「12-11-502」と打って Tab → 番地と部屋番号に分けてマンション名欄へ
-function banchiSplitToRoom() {
-  const sp = splitBanchi(F.banchi.value);
-  if (!sp.room) { F.banchi.value = normBanchi(F.banchi.value); return false; }
-  F.banchi.value = sp.banchi;
-  F.room.value = F.room.value ? sp.room + "-" + normRoom(F.room.value) : sp.room;
-  return true;
-}
-F.banchi.addEventListener("keydown", e => {
-  if (e.isComposing || e.keyCode === 229) return;
-  if (e.key === "Tab" && !e.shiftKey && banchiSplitToRoom()) { e.preventDefault(); focusField("mansion"); }
-});
-F.banchi.addEventListener("blur", () => { banchiSplitToRoom(); });
+F.banchi.addEventListener("blur", () => { F.banchi.value = normBanchi(F.banchi.value); });
 
 /* --- マンション --- */
 // 収録済みマンション（町名ごと）
@@ -607,7 +594,7 @@ function mansionCandidates(town, banchi, withTown) {
   return near.concat(arr.filter(x => x.rank === 2).slice(0, near.length ? 3 : 6));
 }
 function mansionPop(fromFocus) {
-  const town = F.town.value.trim(), banchi = normBanchi(F.banchi.value);
+  const town = F.town.value.trim(), banchi = splitBanchi(F.banchi.value).banchi;   // 部屋番号を除いた番地・号で探す
   const q = F.mansion.value.trim();
   let cands = mansionCandidates(town, banchi, !!q);
   if (q) {
@@ -632,8 +619,7 @@ F.mansion.addEventListener("compositionend", () => mansionPop(false));
 F.mansion.addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== F.mansion && pop.owner === F.mansion) hidePop(); }, 0); });
 
 /* --- 部屋 --- */
-F.room.addEventListener("input", e => { if (e.isComposing) return; const v = nfkc(F.room.value); if (v !== F.room.value) F.room.value = v; });
-F.room.addEventListener("blur", () => { F.room.value = normRoom(F.room.value); });
+
 
 /* --- 苗字・名前 --- */
 const joinName = (sur, giv) => sur && giv ? sur + "　" + giv : (sur || giv || "");
@@ -779,7 +765,9 @@ function learn(rec) {
 }
 async function save(mode) {
   hidePop();
-  { const na = normAddr({ banchi: F.banchi.value, room: F.room.value, mansion: F.mansion.value.trim() }); F.banchi.value = na.banchi; F.room.value = na.room; }
+  // 「12-11-502」は、番地・号「12-11」と部屋番号「502」に分けて登録する（欄の表示は打ったまま）
+  const na = normAddr({ banchi: F.banchi.value, room: "", mansion: F.mansion.value.trim() });
+  F.banchi.value = [na.banchi, na.room].filter(Boolean).join("-");
   const sur = F.sur.value.trim(), giv = F.giv.value.trim();
   const name = joinName(sur, giv);
   if (!name) { toast("苗字・名前が空です"); focusField("sur"); return; }
@@ -788,7 +776,7 @@ async function save(mode) {
   if (b && b.error) { toast("生年月日：" + b.error); focusField("birth"); return; }
   if (F.town.value && !isTown(F.town.value) && !await ask("町名「" + F.town.value + "」は磯子区の町名にありません。このまま登録しますか？")) { focusField("town"); return; }
   const rec = {
-    town: F.town.value.trim(), banchi: F.banchi.value, mansion: F.mansion.value.trim(), room: F.room.value,
+    town: F.town.value.trim(), banchi: na.banchi, mansion: F.mansion.value.trim(), room: na.room,
     name, sur, giv, yomi: F.yomi.value.trim().replace(/　+$/, ""), birth: b ? b.iso : "", sex: F.sex.value
   };
   // 同じ人物の二重登録チェック：氏名が同じで、生年月日が同じ（どちらか未入力なら町名・番地が同じ）
@@ -835,7 +823,7 @@ function resetForm(mode, prev) {
     focusField(s ? "giv" : "sur");
   } else {
     state.sameHousehold = false;
-    for (const k of ["banchi", "mansion", "room"]) F[k].value = "";
+    for (const k of ["banchi", "mansion"]) F[k].value = "";
     $("mansionHint").textContent = "";
     focusField(F.town.value ? "banchi" : "town");
   }
@@ -878,7 +866,8 @@ function updateMode() {
 function editRecord(id) {
   const r = records.find(x => x.id === id); if (!r) return;
   state.editingId = id; state.yomiManual = true;
-  for (const k of ["town", "banchi", "mansion", "room", "yomi", "sex"]) F[k].value = r[k] || "";
+  for (const k of ["town", "mansion", "yomi", "sex"]) F[k].value = r[k] || "";
+  F.banchi.value = [r.banchi, r.room].filter(Boolean).join("-");
   const [rs, rg] = r.sur !== undefined ? [r.sur, r.giv] : splitName(r.name);
   F.sur.value = rs || ""; F.giv.value = rg || "";
   if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); F.birth.value = toWareki(y, m, d).short; } else F.birth.value = "";

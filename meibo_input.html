@@ -267,8 +267,8 @@ label.f input.vflash,label.f select.vflash{background:#fff7d6}
     <div class="sec">
       <h3>苗字・名前の入れ方</h3>
       <div class="opts">
-        <label><input type="radio" name="nameMode" value="dict"> <b>辞書から候補を出す</b>：IME をオフにしてローマ字で打つと、ひらがなに変えて苗字・名前の候補を出します</label>
-        <label><input type="radio" name="nameMode" value="ime"> <b>通常のローマ字変換（IME）</b>：候補は出さず、いつもの日本語入力で変換します。よみがなは変換前のひらがなから自動で入ります</label>
+        <label><input type="radio" name="nameMode" value="ime"> <b>全角ひらがなで打つ（はじめの設定）</b>：いつもの日本語入力（ひらがな）で打ち、そのまま漢字に変換します。日本語入力がオフのまま打っても、ローマ字は全角ひらがなになります</label>
+        <label><input type="radio" name="nameMode" value="dict"> <b>辞書から候補を出す</b>：ローマ字で打つと、ひらがなに変えて苗字・名前の候補を出します</label>
       </div>
     </div>
     <div class="sec" id="enterSec">
@@ -813,9 +813,9 @@ for (const kind of ["sur", "giv"]) {
     if (!e.isComposing) {
       if (/[ 　]/.test(el.value)) {
         el.value = el.value.replace(/[ 　]/g, "");
-        if (kind === "sur") { if (nameMode() === "dict") liveRomaji(el); updateYomi(); hidePop(); focusField("giv"); return; }
+        if (kind === "sur") { liveRomaji(el); updateYomi(); hidePop(); focusField("giv"); return; }
       }
-      if (nameMode() === "dict") liveRomaji(el);
+      liveRomaji(el);   // 日本語入力がオフで打っても、ローマ字は全角ひらがなに変える
       if (!F.sur.value && !F.giv.value) state.yomiManual = false;
     }
     updateYomi(); if (kind === "giv") autoSex(); namePop(kind);
@@ -1152,7 +1152,8 @@ function resetForm(mode, prev) {
   updateMode();
 }
 /* ===== 入力方法の設定 ===== */
-const nameMode = () => settings.nameMode === "ime" ? "ime" : "dict";
+// 苗字・名前は、はじめから「全角ひらがな」で打つ（日本語入力のまま）。辞書の候補は設定で選んだときだけ
+const nameMode = () => settings.nameMode === "dict" ? "dict" : "ime";
 // 全員単身モード（初期値）。家族でまとめるのは設定で選んだときだけ
 const single = () => settings.hhMode !== "family";
 const enterMode = () => settings.enterMode === "new" ? "new" : "same";
@@ -1176,10 +1177,10 @@ function applyModes() {
   }
   const dict = nameMode() === "dict";
   document.querySelectorAll(".dictOnly").forEach(e => e.style.display = dict ? "" : "none");
-  F.sur.placeholder = dict ? "例：sano" : "例：佐野"; F.giv.placeholder = dict ? "例：hide" : "例：英文";
+  F.sur.placeholder = dict ? "例：sano" : "例：さの → 佐野"; F.giv.placeholder = dict ? "例：hide" : "例：ひでふみ → 英文";
   $("imeNote").textContent = dict
     ? "日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（よみがなは自分で入れてください）。"
-    : "苗字・名前は、いつもの日本語入力（IME）で変換して入れてください。よみがなは変換前のひらがなから自動で入ります（違うときはよみがな欄を直してください）。";
+    : "苗字・名前は全角ひらがなで打ちます。日本語入力（IME）がオンならそのまま漢字に変換、オフのまま打ってもローマ字は全角ひらがなになります（sano → さの）。よみがなは自分で入れてください。";
   for (const r of document.querySelectorAll('input[name="nameMode"]')) r.checked = r.value === nameMode();
   for (const r of document.querySelectorAll('input[name="enterMode"]')) r.checked = r.value === enterMode();
   for (const r of document.querySelectorAll('input[name="hhMode"]')) r.checked = r.value === (single() ? "single" : "family");

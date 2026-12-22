@@ -36,13 +36,13 @@ main{max-width:1280px;margin:0 auto;padding:14px 18px 40px}
 .badge.new{background:var(--acc-soft);color:var(--acc)}
 .badge.edit{background:#fdeee6;color:var(--warn)}
 .grid{display:grid;gap:10px 12px}
-.g1{grid-template-columns:76px 1.3fr 190px 2fr}
+.g1{grid-template-columns:76px minmax(0,1.3fr) 190px 160px 64px max-content}
 #hh{text-align:center;background:#f5f7fa}
 body.single .hhCol{display:none}
-body.single .g1{grid-template-columns:1.3fr 190px 2fr}
+body.single .g1{grid-template-columns:minmax(0,1.3fr) 190px 160px 64px max-content}
 #hh:focus{background:#fff}
 td.dup{color:#b3bac5}
-.g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) 160px 64px max-content;margin-top:10px}
+.g2{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);margin-top:10px}
 .enterGuide div{white-space:nowrap}
 .enterGuide{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:4px 0 0 6px;font-weight:700;font-size:15px;color:var(--ink);line-height:1.3}
 .enterGuide kbd{font-size:13px;font-weight:700;padding:1px 7px}
@@ -71,7 +71,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th{position:sticky;top:0;background:#eef1f5;text-align:left;font-weight:600;font-size:12px;color:var(--sub);padding:6px 8px;border-bottom:1px solid var(--line)}
 td{padding:5px 8px;border-bottom:1px solid #edf0f3;white-space:nowrap}
 tr.alt td{background:var(--hh)}
-tr.editing td{background:#fdeee6}
+#tbody tr[data-id]{cursor:pointer}
+#tbody tr[data-id]:hover td{background:#eef4ff}
+tr.editing td,#tbody tr.editing:hover td{background:#fdeee6;font-weight:700}
+tr.saved td{background:#dff3e0 !important;transition:background .6s}
 td.act button{padding:2px 8px;font-size:12px}
 .tbl{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
 .empty{color:var(--sub);padding:18px;text-align:center}
@@ -138,15 +141,15 @@ label.f input.vflash,label.f select.vflash{background:#fff7d6}
       <label class="f hhCol">世帯番号<input id="hh" autocomplete="off" tabindex="-1" title="クリックして番号を入れると、その世帯に移せます"><span class="hint" id="hhHint"></span></label>
       <label class="f">町名<input id="town" autocomplete="off" placeholder="例：iso3 / いそ3 / 磯子3"><span class="hint" id="townHint"></span></label>
       <label class="f">番地・号／部屋番号<input id="banchi" autocomplete="off" placeholder="例：12-11-502"><span class="hint" id="banchiHint"></span></label>
-      <label class="f">マンション名（ある場合のみ）<input id="mansion" autocomplete="off"><span class="hint" id="mansionHint"></span></label>
-    </div>
-    <div class="grid g2">
-      <label class="f">苗字<input id="sur" autocomplete="off" placeholder="例：sano"><span class="hint" id="nameHint"></span></label>
-      <label class="f">名前<input id="giv" autocomplete="off" placeholder="例：hide"></label>
-      <label class="f">よみがな（自動）<input id="yomi" autocomplete="off" tabindex="-1"></label>
       <label class="f">生年月日<input id="birth" autocomplete="off" placeholder="例：s320430"><span class="hint" id="birthHint"></span></label>
       <label class="f">性別<select id="sex"><option value="">－</option><option value="男">男</option><option value="女">女</option></select></label>
       <div class="enterGuide" id="enterGuide"></div>
+    </div>
+    <div class="grid g2">
+      <label class="f">よみがな<input id="yomi" autocomplete="off" placeholder="例：さの　ひでふみ"></label>
+      <label class="f">苗字<input id="sur" autocomplete="off" placeholder="例：sano"><span class="hint" id="nameHint"></span></label>
+      <label class="f">名前<input id="giv" autocomplete="off" placeholder="例：hide"></label>
+      <label class="f">マンション名（ある場合のみ）<input id="mansion" autocomplete="off"><span class="hint" id="mansionHint"></span></label>
     </div>
     <div class="keys">
       <span><kbd>Tab</kbd> 候補を確定／次の欄へ</span>
@@ -159,12 +162,12 @@ label.f input.vflash,label.f select.vflash{background:#fff7d6}
       <span>性別 <kbd>1</kbd>男 <kbd>2</kbd>女 ／ <kbd>Space</kbd> で切替</span>
       <span>町名欄に戻ると候補を出し直します</span>
     </div>
-    <div class="note" id="imeNote">日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（読みは変換前のひらがなから自動で入ります）。</div>
+    <div class="note" id="imeNote">日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（よみがなは自分で入れてください）。</div>
   </section>
 
   <section class="card" style="padding:10px">
     <div class="tbl" id="tblWrap"><table>
-      <thead><tr><th class="hhCol">世帯</th><th>町名</th><th>番地</th><th>マンション名</th><th>部屋番号</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th>入力者</th><th></th></tr></thead>
+      <thead><tr><th class="hhCol">世帯</th><th>町名</th><th>番地・号／部屋番号</th><th>氏名</th><th>よみがな</th><th>生年月日</th><th>年齢</th><th>性別</th><th>入力者</th><th></th></tr></thead>
       <tbody id="tbody"></tbody>
     </table></div>
   </section>
@@ -562,7 +565,7 @@ function guessSex(k, y) {
 // 名前が変わるたびに性別を推定（手で選んだ性別は上書きしない）
 function autoSex() {
   if (F.sex.value && !state.sexGuessed) return;
-  const g = stripRoma(F.giv.value), yg = splitName(F.yomi.value)[1] || "";
+  const g = stripRoma(F.giv.value), yg = splitName(F.yomi.value)[1] || readingOf("giv", g) || "";
   const sx = guessSex(g, yg);
   F.sex.value = sx; state.sexGuessed = !!sx; F.sex.classList.toggle("guess", !!sx);
 }
@@ -570,7 +573,7 @@ function autoSex() {
 /* ===== 画面 ===== */
 const $ = id => document.getElementById(id);
 const F = { hh: $("hh"), town: $("town"), banchi: $("banchi"), mansion: $("mansion"), sur: $("sur"), giv: $("giv"), yomi: $("yomi"), birth: $("birth"), sex: $("sex") };
-const ORDER = ["town", "banchi", "mansion", "sur", "giv", "yomi", "birth", "sex"];
+const ORDER = ["town", "banchi", "birth", "sex", "yomi", "sur", "giv", "mansion"];
 let state = { hh: 0, sameHousehold: false, editingId: null, yomiManual: false, sexGuessed: false };
 const imeMap = {};     // IMEで変換した漢字 → 変換前のひらがな
 let lastKana = "";
@@ -586,7 +589,7 @@ function ask(msg) {
 }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), 1800); }
 function focusField(key) { const el = F[key]; el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) {} }
-function nextField(key) { const i = ORDER.indexOf(key); let j = i + 1; if (ORDER[j] === "yomi") j++; if (j < ORDER.length) focusField(ORDER[j]); }
+function nextField(key) { const i = ORDER.indexOf(key); let j = i + 1; if (j < ORDER.length) focusField(ORDER[j]); }
 
 /* --- 候補ポップアップ --- */
 const pop = { el: $("pop"), owner: null, items: [], idx: 0, onAccept: null, numKeys: false };
@@ -773,7 +776,11 @@ function readingOf(kind, part) {
   }
   return best[n];
 }
+// よみがなの自動入力はやめた（よみがなは手で入れる）。読みの辞書は性別の推定にだけ使う
 function updateYomi() {
+  $("nameHint").textContent = ""; $("nameHint").className = "hint";
+}
+function updateYomiOld() {
   if (state.yomiManual) return;
   const s = stripRoma(F.sur.value), g = stripRoma(F.giv.value);
   const ys = readingOf("sur", s), yg = readingOf("giv", g);
@@ -797,7 +804,7 @@ function acceptName(kind, c) {
   if (kind === "sur") focusField("giv");
   else {
     if (!F.sex.value || state.sexGuessed) { const g = c.s === "m" ? "男" : c.s === "f" ? "女" : guessSex(c.k, c.y); F.sex.value = g; state.sexGuessed = !!g; F.sex.classList.toggle("guess", !!g); }
-    focusField("birth");
+    focusField("mansion");
   }
 }
 for (const kind of ["sur", "giv"]) {
@@ -824,7 +831,7 @@ for (const kind of ["sur", "giv"]) {
 // 名前欄が空のとき Backspace で苗字欄へ戻る
 F.giv.addEventListener("keydown", e => { if (e.key === "Backspace" && !F.giv.value && !e.isComposing) { e.preventDefault(); focusField("sur"); } });
 F.yomi.addEventListener("input", e => {
-  state.yomiManual = true;
+  state.yomiManual = true; if (!e.isComposing) setTimeout(autoSex, 0);
   if (e.isComposing) return;
   if (F.yomi.value.includes(" ")) F.yomi.value = F.yomi.value.replace(/ /g, "　");
   liveRomaji(F.yomi);
@@ -1105,7 +1112,8 @@ async function save(mode) {
         }
       }
     }
-    learn(rec); state.editingId = null; saveAll(); render(); scheduleSync();
+    learn(rec); state.editingId = null; state.justSaved = r ? r.id : null; saveAll(); render(); scheduleSync();
+    setTimeout(() => { state.justSaved = null; document.querySelectorAll("#tbody tr.saved").forEach(x => x.classList.remove("saved")); }, 1600);
     toast(moved ? "世帯" + want + "に移しました（住所も合わせました）" : fam ? "修正しました（同じ世帯の " + fam + " 人の住所も直しました）" : "修正しました");
     resetForm("new"); return;
   }
@@ -1170,7 +1178,7 @@ function applyModes() {
   document.querySelectorAll(".dictOnly").forEach(e => e.style.display = dict ? "" : "none");
   F.sur.placeholder = dict ? "例：sano" : "例：佐野"; F.giv.placeholder = dict ? "例：hide" : "例：英文";
   $("imeNote").textContent = dict
-    ? "日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（読みは変換前のひらがなから自動で入ります）。"
+    ? "日本語入力（IME）はオフのままローマ字で打つと、ひらがなに自動変換して候補を出します。辞書にない名前は IME をオンにして変換してください（よみがなは自分で入れてください）。"
     : "苗字・名前は、いつもの日本語入力（IME）で変換して入れてください。よみがなは変換前のひらがなから自動で入ります（違うときはよみがな欄を直してください）。";
   for (const r of document.querySelectorAll('input[name="nameMode"]')) r.checked = r.value === nameMode();
   for (const r of document.querySelectorAll('input[name="enterMode"]')) r.checked = r.value === enterMode();
@@ -1187,7 +1195,7 @@ document.querySelectorAll('input[name="enterMode"]').forEach(r => r.addEventList
 function updateMode() {
   const b = $("modeBadge"), t = $("modeText");
   F.hh.value = hhOfForm() || ""; $("hhHint").textContent = "";
-  if (state.editingId) { b.className = "badge edit"; b.textContent = "修正中"; t.textContent = "Enter で上書き保存／Esc で修正をやめる。" + (single() ? "直すのはこの人だけです" : "別の世帯に移すときは世帯番号を書き換え"); }
+  if (state.editingId) { b.className = "badge edit"; b.textContent = "修正中"; t.textContent = "下の一覧で選んだ人を修正中。Enter で上書き保存（一覧とクラウドに反映）／Esc でやめる。" + (single() ? "直すのはこの人だけです" : "別の世帯に移すときは世帯番号を書き換え"); }
   else if (single()) { b.className = "badge new"; b.textContent = "単身"; t.textContent = "1人ずつ登録します（家族のまとめなし）。町名は前の人から引き継ぎます"; }
   else if (state.sameHousehold) { b.className = "badge same"; b.textContent = "同じ世帯"; t.textContent = "世帯 " + state.hh + " の家族を続けて入力（住所と苗字を引き継ぎ、名前欄から）。別の世帯にするときは " + (enterMode() === "new" ? "Enter" : "Shift+Enter") + " で登録"; }
   else { b.className = "badge new"; b.textContent = "新しい世帯"; t.textContent = "町名は前の世帯から引き継ぎます。既存の世帯に足すときは世帯番号欄にその番号を入れて登録"; }
@@ -1267,7 +1275,7 @@ function newestFirst(list) {
 function render() {
   const base = baseDate();
   const tb = $("tbody");
-  if (!records.length) tb.innerHTML = '<tr><td colspan="12" class="empty">まだ登録がありません</td></tr>';
+  if (!records.length) tb.innerHTML = '<tr><td colspan="10" class="empty">まだ登録がありません</td></tr>';
   else {
     let alt = false, prevHh = null, prev = null;
     tb.innerHTML = newestFirst(fullRecords()).map(r => {
@@ -1275,22 +1283,31 @@ function render() {
       if (r.hh !== prevHh) { alt = !alt; prevHh = r.hh; }
       prev = r;
       const ac = addrCols(r);
-      const ad = k => same ? "" : esc(k === "town" ? r.town : ac[k]);
+      // 番地・号／部屋番号の列：マンションがあれば「番地 マンション名部屋番号」、無ければ「番地-号」
+      const rest = ac.mansion ? ac.banchi + " " + ac.mansion + ac.room : ac.banchi;
+      const ad = k => same ? "" : esc(k === "town" ? r.town : rest);
       let bw = "";
       if (r.birth) { const [y, m, d] = r.birth.split("-").map(Number); bw = toWareki(y, m, d).text; }
       const cls = (alt ? "alt" : "") + (r.id === state.editingId ? " editing" : "");
-      return '<tr class="' + cls + '"><td class="hhCol">' + esc(r.hh) + "</td><td>" + ad("town") + "</td><td>" + ad("banchi") + "</td><td>" + ad("mansion") + "</td><td>" + ad("room") +
+      return '<tr class="' + cls + (r.id === state.justSaved ? " saved" : "") + '" data-id="' + r.id + '" title="クリックすると上の欄に読み込んで修正できます"><td class="hhCol">' + esc(r.hh) + "</td><td>" + ad("town") + "</td><td>" + ad("banchi") +
         "</td><td>" + esc(r.name) + "</td><td>" + esc(r.yomi) + "</td><td>" + esc(bw) + "</td><td>" + esc(ageFromIso(r.birth, base)) + "</td><td>" + esc(r.sex) + "</td><td>" + esc(r.by || "") +
-        '</td><td class="act"><button data-e="' + r.id + '">修正</button> <button data-d="' + r.id + '">削除</button></td></tr>';
+        '</td><td class="act"><button data-d="' + r.id + '">削除</button></td></tr>';
     }).join("");
     const w = $("tblWrap"); if (!state.editingId) w.scrollTop = 0;
   }
   const hhs = new Set(records.map(r => r.hh)).size;
   $("stat").textContent = single() ? "登録 " + records.length + " 人" : "登録 " + records.length + " 人／" + hhs + " 世帯";
 }
-$("tbody").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.e) editRecord(b.dataset.e); else if (b.dataset.d) delRecord(b.dataset.d);
+// 一覧の行をクリック → 上の欄に読み込んで修正（Enter で上書き保存、クラウドにも送る）
+$("tbody").addEventListener("click", async e => {
+  const b = e.target.closest("button");
+  if (b) { if (b.dataset.d) delRecord(b.dataset.d); return; }
+  const tr = e.target.closest("tr[data-id]"); if (!tr) return;
+  const id = tr.dataset.id;
+  if (state.editingId === id) return;
+  // 新しく入力しかけた内容があるときだけ確かめる
+  if (!state.editingId && (F.giv.value || F.yomi.value || F.birth.value || (F.sur.value && !state.sameHousehold)) && !await ask("入力中の内容を消して、この行を修正しますか？")) return;
+  editRecord(id);
 });
 
 /* ===== CSV ===== */

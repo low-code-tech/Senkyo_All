@@ -1658,7 +1658,13 @@ function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 if (!settings.deviceId) { settings.deviceId = newId(); saveAll(); }
-const syncUrl = () => (settings.syncUrl || SYNC_URL_DEFAULT || "").trim();
+// 送信先URL。プロジェクトのURL（https://xxxx.supabase.co）だけ入れても、関数の住所に直して使う
+const syncUrl = () => {
+  let u = (settings.syncUrl || SYNC_URL_DEFAULT || "").trim().replace(/\/+$/, "");
+  if (/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u)) u += "/functions/v1/meibo-sync";
+  else if (/\/functions\/v1$/i.test(u)) u += "/meibo-sync";
+  return u;
+};
 const cloudReady = () => !!(syncUrl() && settings.syncKey);
 const pendingCount = () => records.filter(r => r.synced !== r.updated).length + (settings.delQueue || []).length;
 const cloud = { busy: false, error: "", last: settings.lastSync || "" };
@@ -1666,10 +1672,21 @@ async function callSync(payload, extra) {
   let res;
   try {
     res = await fetch(syncUrl(), { method: "POST", headers: Object.assign({ "Content-Type": "application/json", "x-staff-key": settings.syncKey || "" }, extra || {}), body: JSON.stringify(payload) });
-  } catch (e) { throw new Error("送信先につながりません（ネット接続かURLを確認）"); }
-  let js = null; try { js = await res.json(); } catch (e) {}
-  if (!res.ok || !js || !js.ok) throw new Error((js && js.error) || ("送信に失敗しました（" + res.status + "）"));
-  return js;
+  } catch (e) {
+    if (!navigator.onLine) throw new Error("ネットにつながっていません");
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/meibo-sync$/i.test(syncUrl())) throw new Error("送信先URLの形が違います。https://（プロジェクト）.supabase.co/functions/v1/meibo-sync の形で入れてください（いま：" + syncUrl() + "）");
+    throw new Error("送信先に届きません。Supabase で Edge Function「meibo-sync」が作成・Deploy されているか、URLのつづりを確認してください");
+  }
+  let js = null, raw = ""; try { raw = await res.text(); js = JSON.parse(raw); } catch (e) {}
+  if (res.ok && js && js.ok) return js;
+  // 設置のつまずきごとに、何を直せばよいかを出す
+  const msg = (js && (js.error || js.message || js.msg)) || raw || "";
+  if (res.status === 404) throw new Error("Edge Function「meibo-sync」が見つかりません。関数名が meibo-sync になっているか、Deploy したかを確認してください（404）");
+  if (res.status === 401 && !(js && js.error)) throw new Error("Edge Function の「Verify JWT」が ON のままです。meibo-sync の設定で OFF にして保存してください（401：" + msg.slice(0, 60) + "）");
+  if (/パスコードが違います/.test(msg)) throw new Error("パスコードが違います。Supabase の Secrets の MEIBO_STAFF_KEY と同じ文字を「辞書・設定」に入れてください（大文字・小文字・空白にも注意）");
+  if (/MEIBO_STAFF_KEY/.test(msg)) throw new Error("Supabase の Edge Functions → Secrets に MEIBO_STAFF_KEY が登録されていません");
+  if (/meibo_roll/.test(msg) && /exist|見つ|schema cache/i.test(msg)) throw new Error("テーブル meibo_roll がありません。SQL Editor で meibo_roll.sql を実行してください");
+  throw new Error((msg ? msg.slice(0, 160) : "送信に失敗しました") + "（" + res.status + "）");
 }
 function updateCloudBtn() {
   const b = $("cloudBtn"), n = pendingCount();
@@ -1730,7 +1747,8 @@ $("syncTest").onclick = async () => {
   settings.syncUrl = $("syncUrl").value.trim(); settings.syncKey = $("syncKey").value; saveAll();
   $("syncMsg").textContent = "確認中…";
   try { await callSync({ action: "ping" }); $("syncMsg").textContent = "つながりました"; cloud.error = ""; }
-  catch (e) { $("syncMsg").textContent = e.message; }
+  catch (e) { $("syncMsg").textContent = "×　" + e.message; $("syncMsg").style.color = "var(--warn)"; return updateCloudBtn(); }
+  $("syncMsg").style.color = "";
   updateCloudBtn();
 };
 $("syncNowBtn").onclick = async () => { settings.syncUrl = $("syncUrl").value.trim(); settings.syncKey = $("syncKey").value; saveAll(); await syncNow(true); $("syncMsg").textContent = cloud.error || (pendingCount() ? "" : "すべて送信済み"); };

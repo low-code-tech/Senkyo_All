@@ -251,7 +251,7 @@ label.f input.vflash,label.f select.vflash{background:#fff7d6}
   <div id="vHeard" class="vHeard"></div>
   <div id="vDone" class="vDone"></div>
   <div class="vTarget" id="vTarget"></div>
-  <div class="vHelp">入れたい欄をマウスでクリックして、値だけを話してください。例：番地 →「2の4の25」、よみがな →「やまだ（一息）たろう」、生年月日 →「平成20年5月10日」、性別 →「おとこ」。「とうろく」とだけ言うと登録します。</div>
+  <div class="vHelp">入れたい欄をマウスでクリックして、値だけを話してください。例：番地 →「2の4の25」、よみがな →「やまだ（一息）たろう」、生年月日 →「平成20年5月10日」、性別 →「おとこ」。苗字・名前はキーボードで。「とうろく」とだけ言うと登録します。</div>
 </div>
 
 <dialog id="dlg">
@@ -929,14 +929,37 @@ function voiceBanchi(t) {
   return nums.join("-");
 }
 // 生年月日：「平成20年5月10日」→「h200510」
+// 声の生年月日 → h200510。聞き取りのゆれ（かなの数字・日付の言い方・元号の聞き違い・元号なし）にも合わせる
+const DAY_WORD = { ついたち: 1, ふつか: 2, みっか: 3, よっか: 4, いつか: 5, むいか: 6, なのか: 7, ようか: 8, ここのか: 9, とおか: 10, とうか: 10, はつか: 20 };
+function kanaNum(s) {
+  return s.replace(/きゅう|じゅう|ひゃく|いち|さん|よん|ろく|なな|しち|はち|ぜろ|れい|に|ご|く|し|よ/g, w =>
+    ({ きゅう: "九", じゅう: "十", ひゃく: "百", いち: "一", さん: "三", よん: "四", ろく: "六", なな: "七", しち: "七", はち: "八", ぜろ: "〇", れい: "〇", に: "二", ご: "五", く: "九", し: "四", よ: "四" })[w]);
+}
 function voiceBirth(t) {
-  let s = voiceNorm(t).replace(/^(は|わ)\s*/, "").replace(/(です|でした)$/, "")
-    .replace(/へいせい/g, "平成").replace(/しょうわ/g, "昭和").replace(/れいわ/g, "令和").replace(/たいしょう/g, "大正").replace(/めいじ/g, "明治").replace(/がんねん|元年/g, "1年")
-    .replace(/\s/g, "");
-  const r = parseBirth(s, baseDate());
-  if (!r || r.error) return null;
-  const [y, m, d] = r.iso.split("-").map(Number), w = toWareki(y, m, d);
-  return w.e + String(w.ey).padStart(2, "0") + String(m).padStart(2, "0") + String(d).padStart(2, "0");
+  let s = nfkc(t).replace(/[、。,.\s]/g, " ").replace(/(です|でした|生まれ|うまれ)/g, " ").trim();
+  // 元号（聞き違いも拾う）
+  let era = null;
+  const ERA_WORDS = [["h", /平成|へいせい|ヘイセイ|平静|閉成|兵制|平生|米生|^へい|^平/], ["s", /昭和|しょうわ|ショウワ|昭|^しょう/], ["r", /令和|れいわ|レイワ|例話|^れい/], ["t", /大正|たいしょう/], ["m", /明治|めいじ/], ["h", /^(h|H|エイチ|えいち)/]];
+  for (const [e, re] of ERA_WORDS) { if (re.test(s)) { era = e; s = s.replace(re, " "); break; } }
+  s = s.replace(/がんねん|元年/g, "1年");
+  for (const [w, n] of Object.entries(DAY_WORD)) s = s.replace(new RegExp(w, "g"), n + "日");
+  s = s.replace(/ねん/g, "年").replace(/がつ/g, "月").replace(/にち/g, "日");
+  s = kanNum(kanaNum(s));
+  const nums = (s.match(/\d+/g) || []).map(Number);
+  let y, m, d;
+  if (nums.length >= 3) [y, m, d] = nums;
+  else if (nums.length === 1 && /^\d{6}$/.test(String(s.match(/\d+/)[0]))) { const n = s.match(/\d+/)[0]; y = +n.slice(0, 2); m = +n.slice(2, 4); d = +n.slice(4, 6); }
+  else return null;
+  let iso;
+  if (y >= 1900) iso = [y, m, d];
+  else {
+    const e = era || "h";   // 元号が聞き取れないときは平成（いまの対象は18歳）
+    iso = [ERA[e][0] + y, m, d];
+  }
+  const [Y, M, D] = iso, dt = new Date(Y, M - 1, D);
+  if (!(M >= 1 && M <= 12 && dt.getMonth() === M - 1 && dt.getDate() === D)) return null;
+  const w = toWareki(Y, M, D);
+  return w.e + String(w.ey).padStart(2, "0") + String(M).padStart(2, "0") + String(D).padStart(2, "0");
 }
 function voiceSex(t) {
   const s = voiceNorm(t);
@@ -997,7 +1020,11 @@ function voiceApply(field, text, cont) {
     updateYomi(); autoSex(); vFlash(F.sur); vFlash(F.giv); vShow("氏名 ← " + joinName(F.sur.value, F.giv.value));
     voice.last = "name"; voice.lastAt = now; return;
   } else if (field === "birth") {
-    const v = voiceBirth(t); if (!v) return vShow("生年月日を聞き取れませんでした：" + t);
+    // 「平成20年」「5月10日」と途中で区切られても、5秒以内の続きはつなげて読む
+    const full = (cont && voice.birthBuf ? voice.birthBuf + " " : "") + t;
+    const v = voiceBirth(full);
+    if (!v) { voice.birthBuf = full; voice.last = field; voice.lastAt = now; return vShow("生年月日：「" + full + "」… 続けてどうぞ（例：平成20年5月10日）"); }
+    voice.birthBuf = "";
     F.birth.value = v; const r = birthCheck(); vFlash(F.birth); vShow("生年月日 ← " + v + (r && !r.error ? "（" + r.wareki + "・" + r.age + "歳）" : ""));
   } else if (field === "sex") {
     const v = voiceSex(t); if (!v) return vShow("性別を聞き取れませんでした：" + t);
@@ -1007,7 +1034,8 @@ function voiceApply(field, text, cont) {
 }
 // 1回分の聞き取り結果を、言葉ごとに区切って欄に入れる
 // 入れる欄はマウスでクリックした欄（言葉で欄を選ぶのは聞き取りが不安定なのでやめた）
-const VOICE_FIELDS = ["town", "banchi", "mansion", "sur", "giv", "yomi", "birth", "sex"];
+// 苗字・名前は音声入力しない（キーボードで変換する）
+const VOICE_FIELDS = ["town", "banchi", "mansion", "yomi", "birth", "sex"];
 const VOICE_LABEL = { town: "町名", banchi: "番地・号／部屋番号", mansion: "マンション名", sur: "苗字", giv: "名前", yomi: "よみがな", birth: "生年月日", sex: "性別" };
 function voiceTarget() {
   const act = document.activeElement && document.activeElement.id;
@@ -1015,8 +1043,11 @@ function voiceTarget() {
 }
 function voiceMark() {
   VOICE_FIELDS.forEach(f => F[f].classList.toggle("vtarget", voice.on && f === voice.target));
-  if (voice.on) $("vTarget").textContent = voice.target ? "入れる欄：" + VOICE_LABEL[voice.target] : "入れたい欄をクリックしてください";
+  const act = document.activeElement && document.activeElement.id, nm = act === "sur" || act === "giv";
+  if (nm) VOICE_FIELDS.forEach(f => F[f].classList.remove("vtarget"));
+  if (voice.on) $("vTarget").textContent = nm ? "苗字・名前は音声入力しません（キーボードで）" : voice.target ? "入れる欄：" + VOICE_LABEL[voice.target] : "入れたい欄をクリックしてください";
 }
+["sur", "giv"].forEach(f => F[f].addEventListener("focus", () => setTimeout(voiceMark, 0)));
 VOICE_FIELDS.forEach(f => {
   F[f].addEventListener("focus", () => { if (voice.target !== f) voice.last = null; voice.target = f; voiceMark(); });
   // クリックし直したら、続きとして足さずに入れ替える
@@ -1025,6 +1056,8 @@ VOICE_FIELDS.forEach(f => {
 function voiceHandle(text) {
   let s = nfkc(text).trim(); if (!s) return;
   if (/^(登録|とうろく)(して|する|します|です)?[。.]?$/.test(s)) return voiceApply("save", "");
+  const act = document.activeElement && document.activeElement.id;
+  if (act === "sur" || act === "giv") return vShow("苗字・名前は音声入力しません。キーボードで入れてください");
   const field = voiceTarget();
   if (!field) return vShow("入れたい欄をマウスでクリックしてから話してください");
   // 欄の名前を言ってしまっても、その欄の名前なら取り除く
